@@ -1,0 +1,166 @@
+<template>
+    <AdminLayout>
+        <template #header>
+            Edit Employee: {{ employee.name }}
+        </template>
+
+        <div class="max-w-4xl mx-auto p-6 bg-white rounded-lg shadow-sm mt-4 border border-gray-100">
+            <form @submit.prevent="submit" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                
+                <!-- Basic Info -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Name *</label>
+                    <input type="text" v-model="form.name" class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-blue-500 focus:border-blue-500" required />
+                    <div v-if="form.errors.name" class="text-red-500 text-xs mt-1">{{ form.errors.name }}</div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Email *</label>
+                    <input type="email" v-model="form.email" class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-blue-500 focus:border-blue-500" required />
+                    <div v-if="form.errors.email" class="text-red-500 text-xs mt-1">{{ form.errors.email }}</div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Phone</label>
+                    <input type="text" v-model="form.phone" class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-blue-500 focus:border-blue-500" />
+                </div>
+
+                <!-- 🟢 Added Employee ID (EMP ID) -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Employee ID (EMP ID) *</label>
+                    <input type="text" v-model="form.emp_id" class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-amber-500 focus:border-amber-500" required />
+                    <div v-if="form.errors.emp_id" class="text-red-500 text-xs mt-1">{{ form.errors.emp_id }}</div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Basic Salary</label>
+                    <input type="number" v-model="form.basic_salary" class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-blue-500 focus:border-blue-500" />
+                </div>
+
+                <!-- Dynamic Designation -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Designation (Position)</label>
+                    <select v-model="form.designation" class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="" disabled>-- Select Designation --</option>
+                        <option v-for="pos in positions" :key="pos.id" :value="pos.title">
+                            {{ pos.title }}
+                        </option>
+                    </select>
+                </div>
+
+                <!-- Dynamic Department -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Department</label>
+                    <select v-model="form.department" class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="" disabled>-- Select Department --</option>
+                        <optgroup v-for="dept in departments" :key="dept.id" :label="dept.name">
+                            <option :value="dept.name">{{ dept.name }} (Main)</option>
+                            <option v-for="sub in dept.sub_departments" :key="sub.id" :value="sub.name">
+                                ↳ {{ sub.name }}
+                            </option>
+                        </optgroup>
+                    </select>
+                </div>
+                
+                <!-- Shift & Status -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Shift Type *</label>
+                    <select v-model="form.shift_type" class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-blue-500 focus:border-blue-500" required>
+                        <option value="morning">Morning</option>
+                        <option value="evening">Evening</option>
+                        <option value="night">Night</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Status *</label>
+                    <select v-model="form.is_active" class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-blue-500 focus:border-blue-500" required>
+                        <option :value="1">Active</option>
+                        <option :value="0">Inactive</option>
+                    </select>
+                </div>
+
+            
+               <!-- Tipsoi Device Information -->
+                <div class="col-span-1 md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 border-t pt-4 bg-gray-50 p-4 rounded">
+                    <h3 class="col-span-1 md:col-span-2 text-md font-bold text-gray-700">Attendance Device Details</h3>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Tipsoi Identifier / 3rd Party ID</label>
+                        <!-- 🟢 Disabled করা হলো যাতে কেউ এডিট বা ম্যাচিং আইডি পরিবর্তন করতে না পারে -->
+                        <input type="text" v-model="form.tipsoi_identifier" class="mt-1 w-full border border-gray-300 rounded p-2 bg-gray-100 text-gray-500 cursor-not-allowed" disabled />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">RFID Card Number</label>
+                        <input type="text" v-model="form.rfid" class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-amber-500 focus:border-amber-500" />
+                    </div>
+                </div>
+
+                <!-- File Uploads -->
+                <div class="col-span-1 md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 border-t pt-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Update Resume</label>
+                        <input type="file" @input="form.resume = $event.target.files[0]" class="mt-1 w-full p-2 border rounded text-sm" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Update NID</label>
+                        <input type="file" @input="form.nid = $event.target.files[0]" class="mt-1 w-full p-2 border rounded text-sm" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Update Certificate</label>
+                        <input type="file" @input="form.certificate = $event.target.files[0]" class="mt-1 w-full p-2 border rounded text-sm" />
+                    </div>
+                    <!-- 🟢 Added Update Employee Photo Field -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Update Photo</label>
+                        <input type="file" @input="form.photo = $event.target.files[0]" class="mt-1 w-full p-2 border rounded text-sm" accept="image/*" />
+                        <div v-if="form.errors.photo" class="text-red-500 text-xs mt-1">{{ form.errors.photo }}</div>
+                    </div>
+                </div>
+
+                <!-- Submit Buttons -->
+                <div class="col-span-1 md:col-span-2 mt-6 flex justify-end gap-3">
+                    <Link :href="route('employees.index')" class="bg-gray-100 text-gray-700 px-6 py-2 rounded hover:bg-gray-200 font-medium">Cancel</Link>
+                    <button type="submit" :disabled="form.processing" class="bg-amber-600 text-white px-6 py-2 rounded hover:bg-amber-700 disabled:opacity-50 font-bold">
+                        Update Employee
+                    </button>
+                </div>
+            </form>
+        </div>
+    </AdminLayout>
+</template>
+
+<script setup>
+import { useForm, Link } from '@inertiajs/vue3';
+import AdminLayout from '@/Layouts/AdminLayout.vue';
+
+const props = defineProps({
+    employee: Object,
+    departments: Array,
+    positions: Array
+});
+
+const form = useForm({
+    _method: 'put', 
+    name: props.employee.name || '',
+    email: props.employee.email || '',
+    phone: props.employee.phone || '',
+    emp_id: props.employee.emp_id || '',          
+    designation: props.employee.designation || '',
+    department: props.employee.department || '',
+    basic_salary: props.employee.basic_salary || '',
+    shift_type: props.employee.shift_type || 'morning',
+    is_active: props.employee.is_active === 0 ? 0 : 1,
+    resume: null,
+    nid: null,
+    certificate: null,
+    photo: null,                        
+    tipsoi_identifier: props.employee.tipsoi_identifier || '',
+    rfid: props.employee.rfid || '',
+});
+
+const submit = () => {
+    form.post(route('employees.update', props.employee.id), {
+        preserveScroll: true,
+    });
+};
+</script>
