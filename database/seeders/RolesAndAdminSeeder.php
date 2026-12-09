@@ -12,7 +12,7 @@ class RolesAndAdminSeeder extends Seeder
     {
         // ১. রোলগুলো তৈরি করা
         $roles = ['Super Admin', 'Company Admin', 'Employee', 'Candidate'];
-        
+
         foreach ($roles as $role) {
             Role::firstOrCreate(['name' => $role]);
         }

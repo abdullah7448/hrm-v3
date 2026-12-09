@@ -83,6 +83,15 @@
                             <td class="p-4 text-right">
                                 <div class="flex items-center justify-end gap-2">
                                     
+                                    <!-- Mail Button -->
+                                    <button
+                                        @click="sendMail(employee)"
+                                        class="px-3 py-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white border border-emerald-200 hover:border-emerald-600 text-sm font-bold rounded shadow-sm transition-colors flex items-center gap-1"
+                                    >
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                                        Mail
+                                    </button>
+
                                     <!-- Edit Button -->
                                     <Link :href="route('employees.edit', employee.id)" class="px-3 py-2 bg-amber-50 text-amber-600 hover:bg-amber-500 hover:text-white border border-amber-200 hover:border-amber-500 text-sm font-bold rounded shadow-sm transition-colors flex items-center gap-1">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
@@ -145,6 +154,15 @@ const performSearch = debounce(() => {
         replace: true
     });
 }, 300); 
+
+// Send Mail Logic
+const sendMail = (employee) => {
+    if (confirm(`Send email to ${employee.name} (${employee.email})?`)) {
+        router.post(route('employees.send-mail', employee.id), {}, {
+            preserveScroll: true,
+        });
+    }
+};
 
 // Terminate Logic
 const confirmTerminate = (employee) => {

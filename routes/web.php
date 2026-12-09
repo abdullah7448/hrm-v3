@@ -63,6 +63,11 @@ Route::middleware(['auth', 'verified', 'role:Company Admin|Super Admin'])->group
     Route::delete('/employees/{id}/terminate', [\App\Http\Controllers\EmployeeController::class, 'terminate'])->name('employees.terminate');
     Route::get('/employees/{id}/payroll', [PayrollController::class, 'generatePaySlip'])->name('employees.payroll');
     Route::post('/employees/{id}/save-payroll', [\App\Http\Controllers\EmployeeController::class, 'savePayroll'])->name('employees.payroll.save');
+    Route::post('/employees/{id}/send-mail', [\App\Http\Controllers\EmployeeController::class, 'sendMail'])->name('employees.send-mail');
+
+    // Email Template Management Routes
+    Route::get('/email-templates', [\App\Http\Controllers\EmailTemplateController::class, 'index'])->name('email-templates.index');
+    Route::put('/email-templates', [\App\Http\Controllers\EmailTemplateController::class, 'update'])->name('email-templates.update');
 
 
     // Department Management Routes

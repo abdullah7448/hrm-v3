@@ -100,6 +100,13 @@
                                 <span class="ml-3 text-sm font-medium">Employees</span>
                             </Link>
                         </li>
+                        <!-- Email Template Link -->
+                        <li>
+                            <Link :href="route('email-templates.index')" :class="{'bg-gray-800 text-white border-blue-500': route().current('email-templates.index')}" class="relative flex flex-row items-center h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-6 pl-4 transition-all">
+                                <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                                <span class="ml-3 text-sm font-medium">Email Template</span>
+                            </Link>
+                        </li>
                         <!-- Departments Link -->
                         <li>
                             <Link :href="route('departments.index')" 
@@ -220,6 +227,12 @@
             </header>
             
             <div class="p-6 lg:p-8">
+                <div v-if="$page.props.flash?.success" class="mb-4 p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold flex items-center justify-between">
+                    <span>{{ $page.props.flash.success }}</span>
+                </div>
+                <div v-if="$page.props.flash?.error" class="mb-4 p-4 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm font-semibold flex items-center justify-between">
+                    <span>{{ $page.props.flash.error }}</span>
+                </div>
                 <slot />
             </div>
         </main>

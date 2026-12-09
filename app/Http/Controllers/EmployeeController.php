@@ -862,4 +862,35 @@ class EmployeeController extends Controller
 
         return back()->with('success', 'Payslip saved & updated successfully!');
     }
+
+    public function sendMail($id)
+    {
+        $employee = User::findOrFail($id);
+
+        if (!$employee->email) {
+            return back()->with('error', 'This employee does not have an email address.');
+        }
+
+        $template = \App\Models\EmailTemplate::where('key', 'employee_mail')->first();
+        $subject = $template?->subject ?? 'Important Notice';
+        $body = $template?->body ?? "Hello {name},\n\nThis is a notification from the HR team.\n\nBest regards.";
+
+        $replacements = [
+            '{name}' => $employee->name ?? '',
+            '{email}' => $employee->email ?? '',
+        ];
+
+        $subject = strtr($subject, $replacements);
+        $body = strtr($body, $replacements);
+
+        try {
+            \Illuminate\Support\Facades\Mail::to($employee->email, $employee->name)
+                ->send(new \App\Mail\EmployeeCustomMail($subject, $body, $employee->name ?? ''));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Employee mail failed: ' . $e->getMessage());
+            return back()->with('error', 'Failed to send mail: ' . $e->getMessage());
+        }
+
+        return back()->with('success', "Mail sent to {$employee->name} ({$employee->email})!");
+    }
 }

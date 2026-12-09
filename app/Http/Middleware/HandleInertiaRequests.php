@@ -53,6 +53,10 @@ public function share(Request $request): array
             'id' => $activeCompany->id,
             'name' => $activeCompany->name,
         ] : null,
+        'flash' => [
+            'success' => fn () => $request->session()->get('success'),
+            'error' => fn () => $request->session()->get('error'),
+        ],
     ];
 }
 }
