@@ -36,8 +36,19 @@ public function share(Request $request): array
         $activeCompany = \App\Models\Company::find(session('active_company_id'));
     }
 
+    $appLogoPath = \Illuminate\Support\Facades\Schema::hasTable('system_settings')
+        ? \App\Models\SystemSetting::getValue('app_logo')
+        : null;
+    $appName = \Illuminate\Support\Facades\Schema::hasTable('system_settings')
+        ? \App\Models\SystemSetting::getValue('app_name', config('app.name', 'BluHRM'))
+        : config('app.name', 'BluHRM');
+
     return [
         ...parent::share($request),
+        'system_settings' => [
+            'app_name' => $appName,
+            'app_logo_url' => $appLogoPath ? '/storage/' . ltrim($appLogoPath, '/') : null,
+        ],
         'auth' => [
             'user' => $request->user() ? [
                 'id' => $request->user()->id,

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\SystemSettingController;
 use App\Http\Controllers\WebApplicationController;
 use App\Http\Controllers\CandidateController;
 use App\Http\Controllers\CandidateFunnelController;
@@ -57,6 +58,12 @@ Route::prefix('web-applications')->middleware(['auth', 'verified', 'role:Super A
     Route::post('/{webApplication}/sync-all', [WebApplicationController::class, 'syncAll'])->name('sync-all');
     Route::get('/{webApplication}/logs', [WebApplicationController::class, 'logs'])->name('logs');
     Route::post('/logs/{log}/retry', [WebApplicationController::class, 'retryLog'])->name('logs.retry');
+});
+
+// Super Admin: System Settings (Logo & Branding)
+Route::prefix('system-settings')->middleware(['auth', 'verified', 'role:Super Admin'])->name('system-settings.')->group(function () {
+    Route::get('/', [SystemSettingController::class, 'index'])->name('index');
+    Route::post('/', [SystemSettingController::class, 'update'])->name('update');
 });
 
 

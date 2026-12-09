@@ -9,7 +9,13 @@ import { Link } from '@inertiajs/vue3';
     >
         <div>
             <Link href="/">
-                <ApplicationLogo class="h-20 w-20 fill-current text-gray-500" />
+                <img
+                    v-if="$page.props.system_settings?.app_logo_url"
+                    :src="$page.props.system_settings.app_logo_url"
+                    :alt="$page.props.system_settings?.app_name || 'Logo'"
+                    class="h-14 max-w-[220px] object-contain"
+                />
+                <ApplicationLogo v-else class="h-20 w-20 fill-current text-gray-500" />
             </Link>
         </div>
 

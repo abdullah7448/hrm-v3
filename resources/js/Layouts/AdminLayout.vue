@@ -8,8 +8,22 @@
         <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'" class="fixed inset-y-0 left-0 z-30 w-64 bg-gray-900 text-white h-full flex flex-col shadow-2xl transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:inset-auto">
             
             <!-- Logo Area -->
-            <div class="flex items-center justify-between h-20 px-6 border-b border-gray-800">
-                <span class="text-2xl font-extrabold tracking-wider text-blue-500">Blu<span class="text-white">HRM</span></span>
+            <div class="flex items-center justify-between h-20 px-5 border-b border-gray-800">
+                <Link :href="route('dashboard')" class="flex items-center gap-3 overflow-hidden min-w-0">
+                    <template v-if="$page.props.system_settings?.app_logo_url">
+                        <img
+                            :src="$page.props.system_settings.app_logo_url"
+                            :alt="$page.props.system_settings?.app_name || 'Logo'"
+                            class="h-12 w-auto max-w-[80px] rounded-lg object-contain shrink-0"
+                        />
+                        <span class="text-xl font-extrabold tracking-tight text-white truncate">
+                            {{ $page.props.system_settings?.app_name || 'BluHRM' }}
+                        </span>
+                    </template>
+                    <span v-else class="text-2xl font-extrabold tracking-wider text-blue-500 truncate">
+                        {{ $page.props.system_settings?.app_name && $page.props.system_settings.app_name !== 'BluHRM' ? $page.props.system_settings.app_name : '' }}<template v-if="!$page.props.system_settings?.app_name || $page.props.system_settings.app_name === 'BluHRM'">Blu<span class="text-white">HRM</span></template>
+                    </span>
+                </Link>
                 <!-- Close Button for Mobile -->
                 <button @click="sidebarOpen = false" class="lg:hidden text-gray-400 hover:text-white">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
@@ -78,10 +92,10 @@
                         
                         <!-- System Settings -->
                         <li>
-                            <a href="#" class="relative flex flex-row items-center h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-6 pl-4 transition-all">
+                            <Link :href="route('system-settings.index')" :class="{'bg-gray-800 text-white border-blue-500': route().current('system-settings.*')}" class="relative flex flex-row items-center h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-6 pl-4 transition-all">
                                 <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path></svg>
                                 <span class="ml-3 text-sm font-medium">System Settings</span>
-                            </a>
+                            </Link>
                         </li>
                     </template>
 

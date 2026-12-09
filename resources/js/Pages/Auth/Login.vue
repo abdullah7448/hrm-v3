@@ -30,7 +30,7 @@ const submit = () => {
 </script>
 
 <template>
-    <Head title="Log in - BluHRM" />
+    <Head :title="`Log in - ${$page.props.system_settings?.app_name || 'BluHRM'}`" />
 
     <div class="min-h-screen flex bg-slate-50 font-sans selection:bg-blue-600 selection:text-white">
         <!-- Left Branding Panel (Desktop) -->
@@ -50,14 +50,26 @@ const submit = () => {
             <!-- Top Brand Logo -->
             <div class="relative z-10">
                 <Link href="/" class="inline-flex items-center gap-3 group">
-                    <div class="w-11 h-11 bg-blue-600 group-hover:bg-blue-500 transition rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/30">
-                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                        </svg>
-                    </div>
-                    <span class="font-black text-2xl tracking-tight text-white">
-                        Blu<span class="text-blue-400">HRM</span>
-                    </span>
+                    <template v-if="$page.props.system_settings?.app_logo_url">
+                        <img
+                            :src="$page.props.system_settings.app_logo_url"
+                            :alt="$page.props.system_settings?.app_name || 'Logo'"
+                            class="h-12 w-auto max-w-[120px] rounded-xl object-contain"
+                        />
+                        <span class="font-black text-2xl tracking-tight text-white">
+                            {{ $page.props.system_settings?.app_name || 'BluHRM' }}
+                        </span>
+                    </template>
+                    <template v-else>
+                        <div class="w-11 h-11 bg-blue-600 group-hover:bg-blue-500 transition rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/30">
+                            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                            </svg>
+                        </div>
+                        <span class="font-black text-2xl tracking-tight text-white">
+                            {{ $page.props.system_settings?.app_name && $page.props.system_settings.app_name !== 'BluHRM' ? $page.props.system_settings.app_name : '' }}<template v-if="!$page.props.system_settings?.app_name || $page.props.system_settings.app_name === 'BluHRM'">Blu<span class="text-blue-400">HRM</span></template>
+                        </span>
+                    </template>
                 </Link>
             </div>
 
@@ -109,7 +121,7 @@ const submit = () => {
 
             <!-- Footer -->
             <div class="relative z-10 flex items-center justify-between text-xs text-slate-400 border-t border-white/10 pt-6">
-                <span>&copy; {{ currentYear }} BluHRM System. All rights reserved.</span>
+                <span>&copy; {{ currentYear }} {{ $page.props.system_settings?.app_name || 'BluHRM' }} System. All rights reserved.</span>
                 <span class="text-slate-500">v2.0</span>
             </div>
         </div>
@@ -119,15 +131,27 @@ const submit = () => {
             <div class="w-full max-w-md">
                 <!-- Mobile Brand Logo -->
                 <div class="flex justify-center mb-8 lg:hidden">
-                    <Link href="/" class="inline-flex items-center gap-2.5">
-                        <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/30">
-                            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                            </svg>
-                        </div>
-                        <span class="font-black text-2xl tracking-tight text-slate-900">
-                            Blu<span class="text-blue-600">HRM</span>
-                        </span>
+                    <Link href="/" class="inline-flex items-center gap-3">
+                        <template v-if="$page.props.system_settings?.app_logo_url">
+                            <img
+                                :src="$page.props.system_settings.app_logo_url"
+                                :alt="$page.props.system_settings?.app_name || 'Logo'"
+                                class="h-11 w-auto max-w-[120px] rounded-xl object-contain"
+                            />
+                            <span class="font-black text-2xl tracking-tight text-slate-900">
+                                {{ $page.props.system_settings?.app_name || 'BluHRM' }}
+                            </span>
+                        </template>
+                        <template v-else>
+                            <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/30">
+                                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                                </svg>
+                            </div>
+                            <span class="font-black text-2xl tracking-tight text-slate-900">
+                                {{ $page.props.system_settings?.app_name && $page.props.system_settings.app_name !== 'BluHRM' ? $page.props.system_settings.app_name : '' }}<template v-if="!$page.props.system_settings?.app_name || $page.props.system_settings.app_name === 'BluHRM'">Blu<span class="text-blue-600">HRM</span></template>
+                            </span>
+                        </template>
                     </Link>
                 </div>
 

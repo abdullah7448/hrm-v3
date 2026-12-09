@@ -1,5 +1,5 @@
 <template>
-    <Head title="Welcome to BluHRM" />
+    <Head :title="`Welcome to ${$page.props.system_settings?.app_name || 'BluHRM'}`" />
 
     <div class="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-blue-500 selection:text-white">
         <!-- Navigation Bar -->
@@ -8,12 +8,26 @@
                 <div class="flex justify-between h-20">
                     <div class="flex items-center">
                         <!-- Logo -->
-                        <div class="flex-shrink-0 flex items-center gap-2">
-                            <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-500/30">
-                                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
-                            </div>
-                            <span class="font-black text-2xl tracking-tight text-slate-800">Blu<span class="text-blue-600">HRM</span></span>
-                        </div>
+                        <Link href="/" class="flex-shrink-0 flex items-center gap-3">
+                            <template v-if="$page.props.system_settings?.app_logo_url">
+                                <img
+                                    :src="$page.props.system_settings.app_logo_url"
+                                    :alt="$page.props.system_settings?.app_name || 'Logo'"
+                                    class="h-11 w-auto max-w-[120px] rounded-lg object-contain"
+                                />
+                                <span class="font-black text-2xl tracking-tight text-slate-800">
+                                    {{ $page.props.system_settings?.app_name || 'BluHRM' }}
+                                </span>
+                            </template>
+                            <template v-else>
+                                <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-500/30">
+                                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+                                </div>
+                                <span class="font-black text-2xl tracking-tight text-slate-800">
+                                    {{ $page.props.system_settings?.app_name && $page.props.system_settings.app_name !== 'BluHRM' ? $page.props.system_settings.app_name : '' }}<template v-if="!$page.props.system_settings?.app_name || $page.props.system_settings.app_name === 'BluHRM'">Blu<span class="text-blue-600">HRM</span></template>
+                                </span>
+                            </template>
+                        </Link>
                     </div>
 
                     <!-- Auth Links -->
@@ -98,7 +112,7 @@
         <!-- Footer -->
         <footer class="bg-slate-900 py-10 text-center">
             <p class="text-slate-400 text-sm font-medium">
-                &copy; {{ currentYear }} BluHRM System. All rights reserved. <br> 
+                &copy; {{ currentYear }} {{ $page.props.system_settings?.app_name || 'BluHRM' }} System. All rights reserved. <br> 
                 <span class="text-slate-500 mt-2 block text-xs">Developed for Modern Agencies</span>
             </p>
         </footer>
