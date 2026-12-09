@@ -219,102 +219,212 @@ class AttendanceController extends Controller
         ]);
     }
 
-    // ৪. Today's Attendance Dashboard (Admin)
+    // ৪. Company Attendance Dashboard (Admin - Today / Last 7 Days / All / Date-wise Filter)
     public function companyTodayAttendance(Request $request)
     {
-        $admin = Auth::user(); 
-        $companyId = $this->getActiveCompanyId(); 
-        
-        // Request থেকে date নিবে, না থাকলে আজকের তারিখ ধরবে
-        $selectedDate = $request->input('date', \Carbon\Carbon::today()->toDateString());
+        $admin = Auth::user();
+        $companyId = $this->getActiveCompanyId();
+        $today = Carbon::today();
+        $todayStr = $today->toDateString();
 
-        $employees = \App\Models\User::where('company_id', $companyId)
-                   ->where('id', '!=', $admin->id) 
-                   ->get();
+        $activeTab = $request->input('tab');
+        $selectedDate = $request->input('date');
 
-        // নির্বাচিত তারিখের ওপর ভিত্তি করে অ্যাটেন্ডেন্স কুয়েরি
-        $attendances = \App\Models\Attendance::where('company_id', $companyId)
-                   ->where('date', $selectedDate)
-                   ->get()
-                   ->keyBy('user_id');
+        if (! in_array($activeTab, ['today', 'last_7_days', 'all', 'custom'], true)) {
+            $activeTab = filled($selectedDate) ? 'custom' : 'today';
+        }
 
-        // ওই নির্দিষ্ট তারিখে যাদের 'approved' লিভ আছে তাদের কালেকশন আনা
-        $approvedLeaves = \App\Models\Leave::where('company_id', $companyId)
-                   ->where('status', 'approved')
-                   ->whereDate('start_date', '<=', $selectedDate)
-                   ->whereDate('end_date', '>=', $selectedDate)
-                   ->get()
-                   ->keyBy('user_id');
+        if ($activeTab === 'today') {
+            $selectedDate = $todayStr;
+        } elseif ($activeTab === 'custom' && blank($selectedDate)) {
+            $selectedDate = $todayStr;
+            $activeTab = 'today';
+        }
+
+        $employees = User::where('company_id', $companyId)
+            ->where('id', '!=', $admin->id)
+            ->whereDoesntHave('roles', function ($q) {
+                $q->whereIn('name', ['Super Admin', 'Company Admin']);
+            })
+            ->orderBy('name')
+            ->get();
 
         $summary = [
-            'total' => $employees->count(),
+            'total' => 0,
             'present' => 0,
             'late' => 0,
             'absent' => 0,
             'leave' => 0,
         ];
 
-        $attendanceList = $employees->map(function($emp) use ($attendances, $approvedLeaves, &$summary) {
-            $att = $attendances->get($emp->id);
-            $leave = $approvedLeaves->get($emp->id);
-            
-            if ($att) {
-                if ($att->status === 'present') $summary['present']++;
-                elseif ($att->status === 'late') $summary['late']++;
-                
-                return [
-                    'id' => $emp->id,
+        $attendanceList = collect();
+
+        if ($activeTab === 'all') {
+            // All historical recorded attendance entries for this company
+            $records = Attendance::with('user')
+                ->where('company_id', $companyId)
+                ->orderByDesc('date')
+                ->orderByDesc('id')
+                ->get();
+
+            foreach ($records as $att) {
+                if (! $att->user) {
+                    continue;
+                }
+                $status = $att->status ?: 'present';
+                $summary['total']++;
+                if ($status === 'present') {
+                    $summary['present']++;
+                } elseif ($status === 'late') {
+                    $summary['late']++;
+                } elseif ($status === 'leave') {
+                    $summary['leave']++;
+                } else {
+                    $summary['absent']++;
+                }
+
+                $attendanceList->push([
+                    'row_key' => "att-{$att->id}",
+                    'id' => $att->user->id,
                     'attendance_id' => $att->id,
-                    'name' => $emp->name,
-                    'email' => $emp->email,
-                    'photo' => $emp->photo, // 🟢 Photo যুক্ত করা হলো
-                    'status' => $att->status,
+                    'date' => $att->date,
+                    'name' => $att->user->name,
+                    'email' => $att->user->email,
+                    'emp_id' => $att->user->emp_id,
+                    'photo' => $att->user->photo,
+                    'status' => $status,
                     'check_in' => $att->check_in,
                     'check_out' => $att->check_out,
                     'ip_address' => $att->ip_address,
                     'late_reason' => $att->late_reason,
-                    'is_late_approved' => $att->is_late_approved,
-                ];
-            } elseif ($leave) {
-                // পাঞ্চ নাই, কিন্তু ওই দিনে ছুটি (Leave) অনুমোদন করা আছে
-                $summary['leave']++;
-                return [
-                    'id' => $emp->id,
-                    'attendance_id' => null,
-                    'name' => $emp->name,
-                    'email' => $emp->email,
-                    'photo' => $emp->photo, // 🟢 Photo যুক্ত করা হলো
-                    'status' => 'leave',
-                    'check_in' => null,
-                    'check_out' => null,
-                    'ip_address' => null,
-                    'late_reason' => null,
-                    'is_late_approved' => false,
-                ];
-            } else {
-                // পাঞ্চও নাই, লিভও নাই -> Absent
-                $summary['absent']++;
-                return [
-                    'id' => $emp->id,
-                    'attendance_id' => null,
-                    'name' => $emp->name,
-                    'email' => $emp->email,
-                    'photo' => $emp->photo, // 🟢 Photo যুক্ত করা হলো
-                    'status' => 'absent',
-                    'check_in' => null,
-                    'check_out' => null,
-                    'ip_address' => null,
-                    'late_reason' => null,
-                    'is_late_approved' => false,
-                ];
+                    'is_late_approved' => (bool) $att->is_late_approved,
+                ]);
             }
-        });
+
+            $periodLabel = 'All Recorded Attendance History';
+        } else {
+            // Single day ('today' or 'custom') OR 7-day range ('last_7_days')
+            if ($activeTab === 'last_7_days') {
+                $rangeStart = $today->copy()->subDays(6);
+                $rangeEnd = $today->copy();
+                $periodLabel = $rangeStart->format('M j, Y') . ' – ' . $rangeEnd->format('M j, Y') . ' (Last 7 Days)';
+            } else {
+                $targetDay = Carbon::parse($selectedDate ?: $todayStr);
+                $rangeStart = $targetDay->copy();
+                $rangeEnd = $targetDay->copy();
+                $periodLabel = $targetDay->format('F j, Y') . ($targetDay->isToday() ? ' (Today)' : '');
+            }
+
+            $attendancesByDateUser = Attendance::where('company_id', $companyId)
+                ->whereBetween('date', [$rangeStart->toDateString(), $rangeEnd->toDateString()])
+                ->get()
+                ->groupBy('date')
+                ->map(fn ($dayRows) => $dayRows->keyBy('user_id'));
+
+            $approvedLeaves = \App\Models\Leave::where('company_id', $companyId)
+                ->where('status', 'approved')
+                ->whereDate('start_date', '<=', $rangeEnd->toDateString())
+                ->whereDate('end_date', '>=', $rangeStart->toDateString())
+                ->get();
+
+            $leaveMap = [];
+            foreach ($approvedLeaves as $leave) {
+                $period = \Carbon\CarbonPeriod::create($leave->start_date, $leave->end_date);
+                foreach ($period as $d) {
+                    $ds = $d->toDateString();
+                    if ($ds >= $rangeStart->toDateString() && $ds <= $rangeEnd->toDateString()) {
+                        $leaveMap[$ds][$leave->user_id] = $leave;
+                    }
+                }
+            }
+
+            // Iterate newest date first
+            $dates = [];
+            for ($d = $rangeEnd->copy(); $d->gte($rangeStart); $d->subDay()) {
+                $dates[] = $d->toDateString();
+            }
+
+            foreach ($dates as $dateStr) {
+                $dayAttendances = $attendancesByDateUser->get($dateStr, collect());
+
+                foreach ($employees as $emp) {
+                    $att = $dayAttendances->get($emp->id);
+                    $leave = $leaveMap[$dateStr][$emp->id] ?? null;
+
+                    $summary['total']++;
+
+                    if ($att) {
+                        if ($att->status === 'present') {
+                            $summary['present']++;
+                        } elseif ($att->status === 'late') {
+                            $summary['late']++;
+                        } else {
+                            $summary['absent']++;
+                        }
+
+                        $attendanceList->push([
+                            'row_key' => "{$dateStr}-{$emp->id}-{$att->id}",
+                            'id' => $emp->id,
+                            'attendance_id' => $att->id,
+                            'date' => $dateStr,
+                            'name' => $emp->name,
+                            'email' => $emp->email,
+                            'emp_id' => $emp->emp_id,
+                            'photo' => $emp->photo,
+                            'status' => $att->status,
+                            'check_in' => $att->check_in,
+                            'check_out' => $att->check_out,
+                            'ip_address' => $att->ip_address,
+                            'late_reason' => $att->late_reason,
+                            'is_late_approved' => (bool) $att->is_late_approved,
+                        ]);
+                    } elseif ($leave) {
+                        $summary['leave']++;
+                        $attendanceList->push([
+                            'row_key' => "{$dateStr}-{$emp->id}-leave",
+                            'id' => $emp->id,
+                            'attendance_id' => null,
+                            'date' => $dateStr,
+                            'name' => $emp->name,
+                            'email' => $emp->email,
+                            'emp_id' => $emp->emp_id,
+                            'photo' => $emp->photo,
+                            'status' => 'leave',
+                            'check_in' => null,
+                            'check_out' => null,
+                            'ip_address' => null,
+                            'late_reason' => $leave->leave_type,
+                            'is_late_approved' => false,
+                        ]);
+                    } else {
+                        $summary['absent']++;
+                        $attendanceList->push([
+                            'row_key' => "{$dateStr}-{$emp->id}-absent",
+                            'id' => $emp->id,
+                            'attendance_id' => null,
+                            'date' => $dateStr,
+                            'name' => $emp->name,
+                            'email' => $emp->email,
+                            'emp_id' => $emp->emp_id,
+                            'photo' => $emp->photo,
+                            'status' => 'absent',
+                            'check_in' => null,
+                            'check_out' => null,
+                            'ip_address' => null,
+                            'late_reason' => null,
+                            'is_late_approved' => false,
+                        ]);
+                    }
+                }
+            }
+        }
 
         return inertia('Admin/Attendance/Today', [
-            'attendanceList' => $attendanceList,
+            'attendanceList' => $attendanceList->values(),
             'summary' => $summary,
-            'todayDate' => \Carbon\Carbon::parse($selectedDate)->format('F j, Y'),
-            'selectedDate' => $selectedDate,
+            'todayDate' => $periodLabel,
+            'selectedDate' => $selectedDate ?: $todayStr,
+            'activeTab' => $activeTab,
         ]);
     }
 
