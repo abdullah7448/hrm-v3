@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\WebApplicationController;
 use App\Http\Controllers\CandidateController;
 use App\Http\Controllers\CandidateFunnelController;
 use Illuminate\Foundation\Application;
@@ -39,7 +40,23 @@ Route::prefix('companies')->middleware(['auth', 'verified', 'role:Super Admin'])
     
     Route::get('/{company}/edit', [CompanyController::class, 'edit'])->name('edit');
     Route::put('/{company}', [CompanyController::class, 'update'])->name('update');
+    Route::post('/{company}/sync-web-apps', [CompanyController::class, 'syncWebApps'])->name('sync-web-apps');
     Route::delete('/{company}', [CompanyController::class, 'destroy'])->name('destroy');
+});
+
+// Super Admin: External Web Applications Registry & Sync Management
+Route::prefix('web-applications')->middleware(['auth', 'verified', 'role:Super Admin'])->name('web-applications.')->group(function () {
+    Route::get('/', [WebApplicationController::class, 'index'])->name('index');
+    Route::get('/create', [WebApplicationController::class, 'create'])->name('create');
+    Route::post('/', [WebApplicationController::class, 'store'])->name('store');
+    Route::get('/{webApplication}/edit', [WebApplicationController::class, 'edit'])->name('edit');
+    Route::put('/{webApplication}', [WebApplicationController::class, 'update'])->name('update');
+    Route::delete('/{webApplication}', [WebApplicationController::class, 'destroy'])->name('destroy');
+    Route::post('/{webApplication}/toggle-status', [WebApplicationController::class, 'toggleStatus'])->name('toggle-status');
+    Route::post('/{webApplication}/test', [WebApplicationController::class, 'testConnection'])->name('test');
+    Route::post('/{webApplication}/sync-all', [WebApplicationController::class, 'syncAll'])->name('sync-all');
+    Route::get('/{webApplication}/logs', [WebApplicationController::class, 'logs'])->name('logs');
+    Route::post('/logs/{log}/retry', [WebApplicationController::class, 'retryLog'])->name('logs.retry');
 });
 
 
@@ -56,6 +73,7 @@ Route::middleware(['auth', 'verified', 'role:Company Admin|Super Admin'])->group
     Route::get('/employees', [\App\Http\Controllers\EmployeeController::class, 'index'])->name('employees.index');
     Route::get('/employees/fired', [\App\Http\Controllers\EmployeeController::class, 'fired'])->name('employees.fired');
     Route::get('/employees/resigned', [\App\Http\Controllers\EmployeeController::class, 'resigned'])->name('employees.resigned');
+    Route::post('/employees/sync-web-apps', [\App\Http\Controllers\EmployeeController::class, 'syncToWebApps'])->name('employees.sync-web-apps');
     Route::get('/employees/create', [\App\Http\Controllers\EmployeeController::class, 'create'])->name('employees.create'); // Create Page (অবশ্যই {id} এর উপরে থাকবে)
     Route::post('/employees', [\App\Http\Controllers\EmployeeController::class, 'store'])->name('employees.store'); // Store Data
     Route::post('/employees/{id}/upload-iq-pdf', [\App\Http\Controllers\EmployeeController::class, 'uploadIqPdf'])->name('employees.upload-iq-pdf');

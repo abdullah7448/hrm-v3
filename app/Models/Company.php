@@ -19,4 +19,9 @@ class Company extends Model
     public function candidates() {
         return $this->hasMany(Candidate::class);
     }
+
+    public function webApplications() {
+        return $this->belongsToMany(WebApplication::class, 'company_web_application')
+            ->withTimestamps();
+    }
 }

@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Candidate;
 use App\Models\Question;
 use App\Models\User;
+use App\Services\EmployeeWebAppSyncService;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
@@ -91,6 +92,13 @@ class CandidateController extends Controller
 
         // 3. Take Employee role diye dewa
         $employee->assignRole('Employee');
+
+        $syncService = app(EmployeeWebAppSyncService::class);
+        if ($employee->wasRecentlyCreated) {
+            $syncService->syncEmployeeCreated($employee->fresh());
+        } else {
+            $syncService->syncEmployeeUpdated($employee->fresh());
+        }
 
         // 🟢 4. Tipsoi API Sync (Jate machine-eo sathe sathe sync hoye jay)
         try {

@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\User;
+use App\Models\Company;
 use App\Models\Department;
 use App\Models\Position;
 use App\Models\Candidate;
 use App\Models\Question;
+use App\Services\EmployeeWebAppSyncService;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -60,12 +62,44 @@ class EmployeeController extends Controller
         }
 
         $employees = $query->with('roles')->latest()->get();
+        $company = $companyId ? Company::with(['webApplications' => fn ($q) => $q->where('is_active', true)->select('web_applications.id', 'web_applications.name', 'web_applications.webhook_url')])->find($companyId) : null;
 
         return Inertia::render('Admin/Employees/Index', [
             'employees' => $employees,
             'filters' => $request->only(['search']),
             'status' => $status,
+            'connectedWebApps' => $company ? $company->webApplications : [],
         ]);
+    }
+
+    public function syncToWebApps()
+    {
+        $companyId = $this->getActiveCompanyId();
+        $company = Company::find($companyId);
+
+        if (! $company) {
+            return back()->with('error', 'No active company selected.');
+        }
+
+        $activeApps = $company->webApplications()
+            ->where('is_active', true)
+            ->whereNotNull('webhook_url')
+            ->where('webhook_url', '!=', '')
+            ->get();
+
+        if ($activeApps->isEmpty()) {
+            return back()->with('error', 'No active web applications with a Webhook URL are linked to this company.');
+        }
+
+        $results = app(EmployeeWebAppSyncService::class)->syncCompanyEmployees($company, $activeApps);
+        $succeeded = collect($results)->where('success', true)->count();
+        $failed = collect($results)->where('success', false)->count();
+
+        if ($failed === 0) {
+            return back()->with('success', "All employees synced to {$succeeded} connected web application(s).");
+        }
+
+        return back()->with('error', "Sync completed: {$succeeded} succeeded, {$failed} failed.");
     }
 
     // Update Employee Status (Fire / Resign / Restore to Active)
@@ -83,6 +117,7 @@ class EmployeeController extends Controller
         }
 
         $isActive = $validated['status'] === 'active';
+        $previousStatus = $employee->employment_status ?: 'active';
 
         $employee->update([
             'employment_status' => $validated['status'],
@@ -95,6 +130,8 @@ class EmployeeController extends Controller
             \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $employee->id)->delete();
             $employee->tokens()->delete();
         }
+
+        app(EmployeeWebAppSyncService::class)->syncEmployeeStatusUpdated($employee->fresh(), $previousStatus);
 
         $messages = [
             'fired' => "{$employee->name} has been moved to Fired Employees and their account is now frozen.",
@@ -269,6 +306,8 @@ class EmployeeController extends Controller
 
         $employee = User::create($data);
         $employee->assignRole('Employee');
+
+        app(EmployeeWebAppSyncService::class)->syncEmployeeCreated($employee);
 
         // Tipsoi API Sync for Store
         try {
@@ -450,10 +489,17 @@ class EmployeeController extends Controller
                 'shift_type'   => 'required|in:morning,evening,night',
             ]);
 
+            $previous = [
+                'email' => $employee->email,
+                'emp_id' => $employee->emp_id,
+            ];
+
             $employee->update([
                 'basic_salary' => $request->basic_salary,
                 'shift_type'   => $request->shift_type,
             ]);
+
+            app(EmployeeWebAppSyncService::class)->syncEmployeeUpdated($employee->fresh(), $previous);
 
             return back()->with('success', 'Salary & Shift updated successfully!');
         }
@@ -511,7 +557,14 @@ class EmployeeController extends Controller
             $data['deed_paper_path'] = $request->file('deed_paper')->store('employee_files/deed_papers', 'public');
         }
 
+        $previous = [
+            'email' => $employee->email,
+            'emp_id' => $employee->emp_id,
+        ];
+
         $employee->update($data);
+
+        app(EmployeeWebAppSyncService::class)->syncEmployeeUpdated($employee->fresh(), $previous);
 
         try {
             $baseUrl = config('services.tipsoi.base_url');
@@ -567,6 +620,7 @@ class EmployeeController extends Controller
             }
             $path = $request->file('iq_pdf')->store('employee_files/iq_tests', 'public');
             $employee->update(['iq_pdf_path' => $path]);
+            app(EmployeeWebAppSyncService::class)->syncEmployeeUpdated($employee->fresh());
         }
 
         return back()->with('success', 'IQ Test PDF uploaded successfully!');
@@ -642,7 +696,14 @@ class EmployeeController extends Controller
             Storage::disk('public')->delete($employee->deed_paper_path);
         }
 
+        $employee->load(['roles', 'company']);
+        $employeeSnapshot = clone $employee;
+        $employeeSnapshot->setRelation('roles', $employee->roles);
+        $employeeSnapshot->setRelation('company', $employee->company);
+
         $employee->delete();
+
+        app(EmployeeWebAppSyncService::class)->syncEmployeeDeleted($employeeSnapshot);
 
         return back()->with('success', 'Employee deleted permanently and removed from Tipsoi.');
     }

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Leave;
 use App\Models\Candidate;
 use App\Models\Company;
+use App\Models\WebApplication;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 
@@ -67,6 +68,8 @@ class DashboardController extends Controller
                 ->when(!$isGlobalMode, fn($q) => $q->where('company_id', $targetCompanyId))->count();
 
             $totalCompanies = $isGlobalMode ? Company::count() : null;
+            $totalWebApplications = $isGlobalMode ? WebApplication::count() : null;
+            $activeWebApplications = $isGlobalMode ? WebApplication::where('is_active', true)->count() : null;
 
             // API Tokens 
             $apiTokens = $user->tokens()->orderBy('created_at', 'desc')->get()->map(function($token) {
@@ -82,6 +85,8 @@ class DashboardController extends Controller
                 'is_super_admin' => $isSuperAdmin,
                 'is_global_mode' => $isGlobalMode,
                 'total_companies' => $totalCompanies,
+                'total_web_applications' => $totalWebApplications,
+                'active_web_applications' => $activeWebApplications,
                 'total_employees' => $totalEmployees,
                 'today_present' => $todayPresent,
                 'today_late' => $todayLate,

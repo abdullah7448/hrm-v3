@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Company;
+use App\Models\WebApplication;
+use App\Services\EmployeeWebAppSyncService;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth; // 🟢 Auth ফ্যাসাড ইমপোর্ট করা হলো
 
@@ -11,7 +13,10 @@ class CompanyController extends Controller
 {
     public function index()
     {
-        $companies = Company::latest()->get();
+        $companies = Company::with(['webApplications:id,name,is_active,webhook_url'])
+            ->latest()
+            ->get();
+
         return Inertia::render('Admin/Companies/Index', [
             'companies' => $companies
         ]);
@@ -20,7 +25,12 @@ class CompanyController extends Controller
     // নতুন কোম্পানি যুক্ত করার ফর্ম দেখাবে
     public function create()
     {
-        return Inertia::render('Admin/Companies/Create');
+        $webApplications = WebApplication::orderBy('name')
+            ->get(['id', 'name', 'app_url', 'webhook_url', 'is_active', 'description']);
+
+        return Inertia::render('Admin/Companies/Create', [
+            'webApplications' => $webApplications,
+        ]);
     }
 
     // নতুন কোম্পানির ডাটা সেভ করবে
@@ -31,6 +41,8 @@ class CompanyController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:companies,email|unique:users,email',
             'phone' => 'nullable|string|max:20',
+            'web_application_ids' => 'nullable|array',
+            'web_application_ids.*' => 'integer|exists:web_applications,id',
         ]);
 
         // ১. নতুন কোম্পানি তৈরি করা
@@ -40,6 +52,12 @@ class CompanyController extends Controller
             'phone' => $request->phone,
             'status' => 'active',
         ]);
+
+        // ১.১ সিলেক্ট করা Web Applications লিংক করা
+        $webAppIds = array_values(array_unique(array_map('intval', $request->input('web_application_ids', []))));
+        if (! empty($webAppIds)) {
+            $company->webApplications()->sync($webAppIds);
+        }
 
         // ২. কোম্পানির জন্য ডিফল্ট Company Admin ইউজার তৈরি করা
         $user = \App\Models\User::create([
@@ -59,8 +77,18 @@ class CompanyController extends Controller
     // এডিট পেজ দেখাবে
     public function edit(Company $company)
     {
+        $webApplications = WebApplication::orderBy('name')
+            ->get(['id', 'name', 'app_url', 'webhook_url', 'is_active', 'description']);
+
+        $selectedWebApplicationIds = $company->webApplications()
+            ->pluck('web_applications.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
         return Inertia::render('Admin/Companies/Edit', [
-            'company' => $company
+            'company' => $company,
+            'webApplications' => $webApplications,
+            'selectedWebApplicationIds' => $selectedWebApplicationIds,
         ]);
     }
 
@@ -72,6 +100,9 @@ class CompanyController extends Controller
             'email' => 'required|email|unique:companies,email,' . $company->id,
             'phone' => 'nullable|string|max:20',
             'status' => 'required|in:active,inactive',
+            'web_application_ids' => 'nullable|array',
+            'web_application_ids.*' => 'integer|exists:web_applications,id',
+            'sync_existing_employees' => 'nullable|boolean',
         ]);
 
         $company->update([
@@ -81,7 +112,44 @@ class CompanyController extends Controller
             'status' => $request->status,
         ]);
 
+        $previousIds = $company->webApplications()
+            ->pluck('web_applications.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $newIds = array_values(array_unique(array_map('intval', $request->input('web_application_ids', []))));
+        $company->webApplications()->sync($newIds);
+
+        $newlyAddedIds = array_values(array_diff($newIds, $previousIds));
+        if (! empty($newlyAddedIds) && $request->boolean('sync_existing_employees', true)) {
+            $newlyAddedApps = WebApplication::whereIn('id', $newlyAddedIds)->get();
+            app(EmployeeWebAppSyncService::class)->syncCompanyEmployees($company, $newlyAddedApps);
+        }
+
         return redirect()->route('companies.index')->with('success', 'Company updated successfully!');
+    }
+
+    public function syncWebApps(Company $company)
+    {
+        $activeApps = $company->webApplications()
+            ->where('is_active', true)
+            ->whereNotNull('webhook_url')
+            ->where('webhook_url', '!=', '')
+            ->get();
+
+        if ($activeApps->isEmpty()) {
+            return back()->with('error', "No active web applications with a Webhook URL are linked to {$company->name}.");
+        }
+
+        $results = app(EmployeeWebAppSyncService::class)->syncCompanyEmployees($company, $activeApps);
+        $succeeded = collect($results)->where('success', true)->count();
+        $failed = collect($results)->where('success', false)->count();
+
+        if ($failed === 0) {
+            return back()->with('success', "Synced {$company->name}'s employees to {$succeeded} web application(s).");
+        }
+
+        return back()->with('error', "Sync for {$company->name}: {$succeeded} succeeded, {$failed} failed. Check Web Applications Sync Logs.");
     }
 
     // কোম্পানি ডিলিট করবে

@@ -12,6 +12,8 @@ use App\Models\Candidate;
 use App\Models\Department;
 use App\Models\Position;
 use App\Models\Question;
+use App\Models\WebApplication;
+use App\Services\EmployeeWebAppSyncService;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -79,14 +81,14 @@ class AdminBotApiController extends Controller
         $user = $request->user();
 
         if ($user->hasRole('Super Admin')) {
-            $query = Company::query();
+            $query = Company::with('webApplications:id,name,is_active');
             if ($request->filled('search')) {
                 $query->where('name', 'like', "%{$request->search}%");
             }
             return response()->json(['status' => true, 'companies' => $query->latest()->get()]);
         }
 
-        $company = Company::find($user->company_id);
+        $company = Company::with('webApplications:id,name,is_active')->find($user->company_id);
         return response()->json(['status' => true, 'companies' => $company ? [$company] : []]);
     }
 
@@ -99,6 +101,8 @@ class AdminBotApiController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:companies,email|unique:users,email',
             'phone' => 'nullable|string|max:20',
+            'web_application_ids' => 'nullable|array',
+            'web_application_ids.*' => 'integer|exists:web_applications,id',
         ]);
 
         $company = Company::create([
@@ -107,6 +111,10 @@ class AdminBotApiController extends Controller
             'phone' => $request->phone,
             'status' => 'active',
         ]);
+
+        if ($request->has('web_application_ids')) {
+            $company->webApplications()->sync(array_values(array_unique(array_map('intval', $request->input('web_application_ids', [])))));
+        }
 
         // 🟢 FIXED: Create Company Admin 
         $admin = User::create([
@@ -133,11 +141,25 @@ class AdminBotApiController extends Controller
             'email' => 'required|email|unique:companies,email,' . $company->id,
             'phone' => 'nullable|string|max:20',
             'status' => 'required|in:active,inactive',
+            'web_application_ids' => 'nullable|array',
+            'web_application_ids.*' => 'integer|exists:web_applications,id',
         ]);
 
-        $company->update($request->all());
+        $company->update($request->only(['name', 'email', 'phone', 'status', 'domain']));
 
-        return response()->json(['status' => true, 'message' => 'Company updated', 'company' => $company]);
+        if ($request->has('web_application_ids')) {
+            $previousIds = $company->webApplications()->pluck('web_applications.id')->map(fn ($wid) => (int) $wid)->all();
+            $newIds = array_values(array_unique(array_map('intval', $request->input('web_application_ids', []))));
+            $company->webApplications()->sync($newIds);
+
+            $newlyAddedIds = array_values(array_diff($newIds, $previousIds));
+            if (! empty($newlyAddedIds)) {
+                $newlyAddedApps = WebApplication::whereIn('id', $newlyAddedIds)->get();
+                app(EmployeeWebAppSyncService::class)->syncCompanyEmployees($company, $newlyAddedApps);
+            }
+        }
+
+        return response()->json(['status' => true, 'message' => 'Company updated', 'company' => $company->load('webApplications:id,name,is_active')]);
     }
 
     public function deleteCompany(Request $request, $id)
@@ -430,6 +452,7 @@ class AdminBotApiController extends Controller
         $employee->assignRole('Employee');
 
         $this->syncUserToTipsoi($employee, $request->file('photo'));
+        app(EmployeeWebAppSyncService::class)->syncEmployeeCreated($employee);
 
         return response()->json(['status' => true, 'message' => 'Employee created and synced', 'employee' => $employee]);
     }
@@ -485,8 +508,14 @@ class AdminBotApiController extends Controller
             $data['photo'] = $request->file('photo')->store('employees/photos', 'public');
         }
 
+        $previous = [
+            'email' => $employee->email,
+            'emp_id' => $employee->emp_id,
+        ];
+
         $employee->update($data);
         $this->syncUserToTipsoi($employee, $request->file('photo'));
+        app(EmployeeWebAppSyncService::class)->syncEmployeeUpdated($employee->fresh(), $previous);
 
         return response()->json(['status' => true, 'message' => 'Employee updated and synced', 'employee' => $employee]);
     }
@@ -508,6 +537,7 @@ class AdminBotApiController extends Controller
             if ($employee->iq_pdf_path) Storage::disk('public')->delete($employee->iq_pdf_path);
             $path = $request->file('iq_pdf')->store('employee_files/iq_tests', 'public');
             $employee->update(['iq_pdf_path' => $path]);
+            app(EmployeeWebAppSyncService::class)->syncEmployeeUpdated($employee->fresh());
         }
 
         return response()->json(['status' => true, 'message' => 'IQ Test PDF uploaded successfully!', 'path' => $employee->iq_pdf_path]);
@@ -544,7 +574,13 @@ class AdminBotApiController extends Controller
         if ($employee->iq_pdf_path) Storage::disk('public')->delete($employee->iq_pdf_path);
         if ($employee->photo) Storage::disk('public')->delete($employee->photo);
 
+        $employee->load(['roles', 'company']);
+        $employeeSnapshot = clone $employee;
+        $employeeSnapshot->setRelation('roles', $employee->roles);
+        $employeeSnapshot->setRelation('company', $employee->company);
+
         $employee->delete();
+        app(EmployeeWebAppSyncService::class)->syncEmployeeDeleted($employeeSnapshot);
         return response()->json(['status' => true, 'message' => 'Employee terminated and removed from Tipsoi.']);
     }
 
@@ -690,6 +726,12 @@ class AdminBotApiController extends Controller
         
         $employee->assignRole('Employee');
         $this->syncUserToTipsoi($employee);
+        $syncService = app(EmployeeWebAppSyncService::class);
+        if ($employee->wasRecentlyCreated) {
+            $syncService->syncEmployeeCreated($employee->fresh());
+        } else {
+            $syncService->syncEmployeeUpdated($employee->fresh());
+        }
 
         return response()->json(['status' => true, 'message' => "Candidate approved as Employee!", 'employee' => $employee]);
     }

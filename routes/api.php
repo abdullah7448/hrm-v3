@@ -3,6 +3,17 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AdminBotApiController;
+use App\Http\Controllers\Api\WebApplicationEmployeeApiController;
+
+// ==========================================
+// External Web Application Scoped Employee API (API Key Auth)
+// Returns ONLY /employees of companies ticked for the authenticated Web App
+// ==========================================
+Route::prefix('web-app')->group(function () {
+    Route::get('/companies', [WebApplicationEmployeeApiController::class, 'companies']);
+    Route::get('/employees', [WebApplicationEmployeeApiController::class, 'employees']);
+    Route::get('/employees/{id}', [WebApplicationEmployeeApiController::class, 'showEmployee']);
+});
 
 // ==========================================
 // Admin & Super Admin API (Bot Automation)

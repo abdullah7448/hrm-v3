@@ -5,7 +5,32 @@
         </template>
 
         <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mt-4">
-            
+
+            <!-- Connected Web Apps Auto-Sync Bar -->
+            <div v-if="connectedWebApps && connectedWebApps.length" class="px-5 py-3 bg-indigo-50/70 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2 text-xs text-indigo-900">
+                    <span class="font-bold flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        Auto-Syncing Employees to:
+                    </span>
+                    <span
+                        v-for="app in connectedWebApps"
+                        :key="app.id"
+                        class="px-2.5 py-0.5 bg-white text-indigo-700 border border-indigo-200 rounded-full font-semibold"
+                    >
+                        {{ app.name }}
+                    </span>
+                </div>
+                <button
+                    v-if="hasPushableWebApps"
+                    type="button"
+                    @click="syncAllEmployeesToWebApps"
+                    class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg shadow-sm transition-colors"
+                >
+                    Sync Employees Now
+                </button>
+            </div>
+
             <!-- Header & Search -->
             <div class="p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-center bg-gray-50 gap-4">
                 <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
@@ -219,7 +244,28 @@ const props = defineProps({
         type: String,
         default: 'active',
     },
+    connectedWebApps: {
+        type: Array,
+        default: () => [],
+    },
 });
+
+const hasPushableWebApps = computed(() =>
+    (props.connectedWebApps || []).some((app) => Boolean(app.webhook_url))
+);
+
+const syncAllEmployeesToWebApps = async () => {
+    const confirmed = await swalConfirm({
+        title: 'Sync Employees to Web Apps?',
+        text: 'Push all employees of this company to its connected web application(s) now?',
+        confirmButtonText: 'Yes, Sync Now',
+        confirmButtonColor: '#4f46e5',
+        icon: 'question',
+    });
+    if (confirmed) {
+        router.post(route('employees.sync-web-apps'), {}, { preserveScroll: true });
+    }
+};
 
 const pageHeader = computed(() => {
     if (props.status === 'fired') return 'Fired Employees';
