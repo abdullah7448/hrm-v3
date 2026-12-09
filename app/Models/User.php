@@ -27,7 +27,8 @@ class User extends Authenticatable
         'password',
         'company_id',
         'phone',     
-        'is_active', 
+        'is_active',
+        'employment_status',
         'resume_path',      // 🟢 যুক্ত করা হলো
         'nid_path',         // 🟢 যুক্ত করা হলো
         'certificate_path', 
@@ -57,6 +58,11 @@ class User extends Authenticatable
     public function getIsAdminAttribute()
     {
         return $this->hasRole('Company Admin') || $this->hasRole('Admin');
+    }
+
+    public function isFrozen(): bool
+    {
+        return ! $this->is_active || in_array($this->employment_status, ['fired', 'resigned'], true);
     }
 
     /**

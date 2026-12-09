@@ -1,7 +1,7 @@
 <template>
     <AdminLayout>
         <template #header>
-            Employee Management
+            {{ pageHeader }}
         </template>
 
         <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mt-4">
@@ -10,7 +10,7 @@
             <div class="p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-center bg-gray-50 gap-4">
                 <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
                     <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
-                    Active Employees ({{ employees.length }})
+                    {{ listTitle }} ({{ employees.length }})
                 </h3>
                 
                 <div class="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
@@ -76,7 +76,30 @@
 
                             <!-- Status -->
                             <td class="p-4 text-center">
-                                <span class="px-3 py-1 bg-green-100 text-green-700 text-xs font-bold rounded-full">Active</span>
+                                <span
+                                    v-if="employee.employment_status === 'fired'"
+                                    class="px-3 py-1 bg-red-100 text-red-700 text-xs font-bold rounded-full"
+                                >
+                                    Fired · Frozen
+                                </span>
+                                <span
+                                    v-else-if="employee.employment_status === 'resigned'"
+                                    class="px-3 py-1 bg-amber-100 text-amber-700 text-xs font-bold rounded-full"
+                                >
+                                    Resigned · Frozen
+                                </span>
+                                <span
+                                    v-else-if="!employee.is_active"
+                                    class="px-3 py-1 bg-gray-100 text-gray-700 text-xs font-bold rounded-full"
+                                >
+                                    Frozen
+                                </span>
+                                <span
+                                    v-else
+                                    class="px-3 py-1 bg-green-100 text-green-700 text-xs font-bold rounded-full"
+                                >
+                                    Active
+                                </span>
                             </td>
 
                             <!-- Actions (Edit, View & Terminate) -->
@@ -104,15 +127,19 @@
                                         Profile
                                     </Link>
                                     
-                                    <!-- Terminate Button (Hidden for Company Admins) -->
-                                    <button 
-                                        v-if="!employee.is_admin"
-                                        @click="confirmTerminate(employee)" 
-                                        class="px-3 py-2 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 hover:border-red-600 text-sm font-bold rounded shadow-sm transition-colors flex items-center gap-1"
-                                    >
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                                        Fire
-                                    </button>
+                                    <!-- Fire / Resign / Delete Dropdown (Hidden for Company Admins) -->
+                                    <div v-if="!employee.is_admin" class="relative inline-block text-left">
+                                        <button
+                                            type="button"
+                                            @click.stop="toggleDropdown(employee, $event)"
+                                            class="px-3 py-2 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 hover:border-red-600 text-sm font-bold rounded shadow-sm transition-colors flex items-center gap-1"
+                                        >
+                                            <span>Action</span>
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                                            </svg>
+                                        </button>
+                                    </div>
                                 </div>
                             </td>
 
@@ -122,7 +149,7 @@
                         <tr v-if="employees.length === 0">
                             <td colspan="4" class="p-10 text-center text-gray-500 font-medium">
                                 <svg class="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
-                                No active employees found.
+                                {{ emptyMessage }}
                             </td>
                         </tr>
                     </tbody>
@@ -130,30 +157,135 @@
             </div>
         </div>
 
+        <!-- Floating Action Dropdown Menu -->
+        <div
+            v-if="activeDropdownEmployee"
+            :style="{ top: dropdownPos.top + 'px', left: dropdownPos.left + 'px' }"
+            @click.stop
+            class="fixed z-50 w-44 rounded-lg bg-white shadow-lg border border-gray-200 py-1 text-left"
+        >
+            <button
+                v-if="status !== 'fired'"
+                type="button"
+                @click="updateEmployeeStatus(activeDropdownEmployee, 'fired')"
+                class="w-full px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50 flex items-center gap-2"
+            >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"></path></svg>
+                Fire
+            </button>
+            <button
+                v-if="status !== 'resigned'"
+                type="button"
+                @click="updateEmployeeStatus(activeDropdownEmployee, 'resigned')"
+                class="w-full px-4 py-2 text-sm font-medium text-amber-600 hover:bg-amber-50 flex items-center gap-2"
+            >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                Resign
+            </button>
+            <button
+                v-if="status !== 'active'"
+                type="button"
+                @click="updateEmployeeStatus(activeDropdownEmployee, 'active')"
+                class="w-full px-4 py-2 text-sm font-medium text-emerald-600 hover:bg-emerald-50 flex items-center gap-2"
+            >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                Restore Active
+            </button>
+            <div class="my-1 border-t border-gray-100"></div>
+            <button
+                type="button"
+                @click="confirmTerminate(activeDropdownEmployee)"
+                class="w-full px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 flex items-center gap-2"
+            >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                Delete
+            </button>
+        </div>
+
     </AdminLayout>
 </template>
 
 <script setup>
-import { ref, watch } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { router, Link } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import debounce from 'lodash/debounce';
 
 const props = defineProps({
     employees: Array,
-    filters: Object
+    filters: Object,
+    status: {
+        type: String,
+        default: 'active',
+    },
+});
+
+const pageHeader = computed(() => {
+    if (props.status === 'fired') return 'Fired Employees';
+    if (props.status === 'resigned') return 'Resigned Employees';
+    return 'Employee Management';
+});
+
+const listTitle = computed(() => {
+    if (props.status === 'fired') return 'Fired Employees';
+    if (props.status === 'resigned') return 'Resigned Employees';
+    return 'Active Employees';
+});
+
+const emptyMessage = computed(() => {
+    if (props.status === 'fired') return 'No fired employees found.';
+    if (props.status === 'resigned') return 'No resigned employees found.';
+    return 'No active employees found.';
+});
+
+const currentRouteName = computed(() => {
+    if (props.status === 'fired') return 'employees.fired';
+    if (props.status === 'resigned') return 'employees.resigned';
+    return 'employees.index';
 });
 
 // Search Logic (Debounced for performance)
-const searchQuery = ref(props.filters.search || '');
+const searchQuery = ref(props.filters?.search || '');
 
 const performSearch = debounce(() => {
-    router.get(route('employees.index'), { search: searchQuery.value }, {
+    router.get(route(currentRouteName.value), { search: searchQuery.value }, {
         preserveState: true,
         preserveScroll: true,
         replace: true
     });
-}, 300); 
+}, 300);
+
+// Action Dropdown State
+const activeDropdownEmployee = ref(null);
+const dropdownPos = ref({ top: 0, left: 0 });
+
+const toggleDropdown = (employee, event) => {
+    if (activeDropdownEmployee.value && activeDropdownEmployee.value.id === employee.id) {
+        activeDropdownEmployee.value = null;
+        return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const menuWidth = 176;
+    dropdownPos.value = {
+        top: rect.bottom + 6,
+        left: Math.max(8, rect.right - menuWidth),
+    };
+    activeDropdownEmployee.value = employee;
+};
+
+const closeDropdown = () => {
+    activeDropdownEmployee.value = null;
+};
+
+onMounted(() => {
+    window.addEventListener('click', closeDropdown);
+    window.addEventListener('scroll', closeDropdown, true);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('click', closeDropdown);
+    window.removeEventListener('scroll', closeDropdown, true);
+});
 
 // Send Mail Logic
 const sendMail = (employee) => {
@@ -164,9 +296,25 @@ const sendMail = (employee) => {
     }
 };
 
-// Terminate Logic
+// Fire / Resign / Restore Status Logic
+const updateEmployeeStatus = (employee, newStatus) => {
+    closeDropdown();
+    const labels = {
+        fired: `Move ${employee.name} to Fired Employees?`,
+        resigned: `Move ${employee.name} to Resigned Employees?`,
+        active: `Restore ${employee.name} back to Active Employees?`,
+    };
+    if (confirm(labels[newStatus])) {
+        router.post(route('employees.update-status', employee.id), { status: newStatus }, {
+            preserveScroll: true,
+        });
+    }
+};
+
+// Permanent Delete Logic
 const confirmTerminate = (employee) => {
-    if(confirm(`Are you absolutely sure you want to terminate ${employee.name}? \n\nThis will remove their access and release their email to be used in other companies.`)) {
+    closeDropdown();
+    if (confirm(`Are you absolutely sure you want to permanently DELETE ${employee.name}? \n\nThis will delete their record, files, and remove them from Tipsoi.`)) {
         router.delete(route('employees.terminate', employee.id), {
             preserveScroll: true
         });

@@ -50,6 +50,19 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        $user = Auth::user();
+        if ($user && $user->isFrozen()) {
+            $statusLabel = in_array($user->employment_status, ['fired', 'resigned'], true)
+                ? ucfirst($user->employment_status)
+                : 'Frozen';
+
+            Auth::logout();
+
+            throw ValidationException::withMessages([
+                'email' => "Your account has been frozen ({$statusLabel}). Please contact HR.",
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

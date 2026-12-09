@@ -17,16 +17,42 @@ use Illuminate\Support\Facades\Log;
 
 class EmployeeController extends Controller
 {
-    // ১. Employee List (অ্যাডমিন ভিউ)
+    // ১. Employee List (অ্যাডমিন ভিউ - Active)
     public function index(Request $request)
     {
-        $companyId = $this->getActiveCompanyId(); 
+        return $this->renderEmployeesByStatus($request, 'active');
+    }
+
+    // ১.১ Fired Employees List
+    public function fired(Request $request)
+    {
+        return $this->renderEmployeesByStatus($request, 'fired');
+    }
+
+    // ১.২ Resigned Employees List
+    public function resigned(Request $request)
+    {
+        return $this->renderEmployeesByStatus($request, 'resigned');
+    }
+
+    private function renderEmployeesByStatus(Request $request, string $status)
+    {
+        $companyId = $this->getActiveCompanyId();
 
         $query = User::where('company_id', $companyId);
 
+        if ($status === 'active') {
+            $query->where(function ($q) {
+                $q->where('employment_status', 'active')
+                  ->orWhereNull('employment_status');
+            });
+        } else {
+            $query->where('employment_status', $status);
+        }
+
         if ($request->has('search') && $request->search != '') {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%")
                   ->orWhere('phone', 'like', "%{$search}%");
@@ -37,8 +63,46 @@ class EmployeeController extends Controller
 
         return Inertia::render('Admin/Employees/Index', [
             'employees' => $employees,
-            'filters' => $request->only(['search'])
+            'filters' => $request->only(['search']),
+            'status' => $status,
         ]);
+    }
+
+    // Update Employee Status (Fire / Resign / Restore to Active)
+    public function updateStatus(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:active,fired,resigned',
+        ]);
+
+        $companyId = $this->getActiveCompanyId();
+        $employee = User::where('company_id', $companyId)->findOrFail($id);
+
+        if ($employee->hasRole('Company Admin') || $employee->hasRole('Admin') || $employee->id === Auth::id()) {
+            return back()->with('error', 'Action Denied: You cannot change the status of a Company Admin or yourself.');
+        }
+
+        $isActive = $validated['status'] === 'active';
+
+        $employee->update([
+            'employment_status' => $validated['status'],
+            'is_active' => $isActive,
+        ]);
+
+        if (! $isActive) {
+            // Freeze account immediately: clear remember token, DB sessions, and API tokens
+            $employee->forceFill(['remember_token' => null])->save();
+            \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $employee->id)->delete();
+            $employee->tokens()->delete();
+        }
+
+        $messages = [
+            'fired' => "{$employee->name} has been moved to Fired Employees and their account is now frozen.",
+            'resigned' => "{$employee->name} has been moved to Resigned Employees and their account is now frozen.",
+            'active' => "{$employee->name} has been restored to Active Employees and their account is unfrozen.",
+        ];
+
+        return back()->with('success', $messages[$validated['status']]);
     }
 
     // ২. Create Employee
@@ -549,7 +613,7 @@ class EmployeeController extends Controller
         $employee = User::where('company_id', $companyId)->findOrFail($id);
 
         if ($employee->hasRole('Company Admin') || $employee->hasRole('Admin') || $employee->id === Auth::id()) {
-            return redirect()->route('employees.index')->with('error', 'Action Denied: You cannot terminate a Company Admin or yourself.');
+            return back()->with('error', 'Action Denied: You cannot delete a Company Admin or yourself.');
         }
 
         if ($employee->tipsoi_identifier) {
@@ -580,7 +644,7 @@ class EmployeeController extends Controller
 
         $employee->delete();
 
-        return redirect()->route('employees.index')->with('success', 'Employee terminated and removed from Tipsoi.');
+        return back()->with('success', 'Employee deleted permanently and removed from Tipsoi.');
     }
 
     // ৮. Show Employee Digital Profile (With Funnel IQ Questions & Payroll)

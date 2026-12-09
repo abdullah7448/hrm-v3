@@ -54,12 +54,15 @@ Route::middleware(['auth', 'verified', 'role:Company Admin|Super Admin'])->group
     
     // Employee Management Routes
     Route::get('/employees', [\App\Http\Controllers\EmployeeController::class, 'index'])->name('employees.index');
+    Route::get('/employees/fired', [\App\Http\Controllers\EmployeeController::class, 'fired'])->name('employees.fired');
+    Route::get('/employees/resigned', [\App\Http\Controllers\EmployeeController::class, 'resigned'])->name('employees.resigned');
     Route::get('/employees/create', [\App\Http\Controllers\EmployeeController::class, 'create'])->name('employees.create'); // Create Page (অবশ্যই {id} এর উপরে থাকবে)
     Route::post('/employees', [\App\Http\Controllers\EmployeeController::class, 'store'])->name('employees.store'); // Store Data
     Route::post('/employees/{id}/upload-iq-pdf', [\App\Http\Controllers\EmployeeController::class, 'uploadIqPdf'])->name('employees.upload-iq-pdf');
     Route::get('/employees/{id}', [\App\Http\Controllers\EmployeeController::class, 'show'])->name('employees.show'); 
     Route::get('/employees/{id}/edit', [\App\Http\Controllers\EmployeeController::class, 'edit'])->name('employees.edit'); // Edit Page
     Route::put('/employees/{id}', [\App\Http\Controllers\EmployeeController::class, 'update'])->name('employees.update'); // Update Data (Changed {employee} to {id})
+    Route::post('/employees/{id}/status', [\App\Http\Controllers\EmployeeController::class, 'updateStatus'])->name('employees.update-status');
     Route::delete('/employees/{id}/terminate', [\App\Http\Controllers\EmployeeController::class, 'terminate'])->name('employees.terminate');
     Route::get('/employees/{id}/payroll', [PayrollController::class, 'generatePaySlip'])->name('employees.payroll');
     Route::post('/employees/{id}/save-payroll', [\App\Http\Controllers\EmployeeController::class, 'savePayroll'])->name('employees.payroll.save');

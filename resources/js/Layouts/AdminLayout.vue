@@ -93,12 +93,39 @@
                         
                         <li class="px-6 mb-2 mt-4"><div class="text-xs font-semibold text-gray-500 uppercase">HR Management</div></li>
                         
-                        <!-- Employees Link -->
+                        <!-- Employees Dropdown Menu -->
                         <li>
-                            <Link :href="route('employees.index')" :class="{'bg-gray-800 text-white border-blue-500': route().current('employees.index')}" class="relative flex flex-row items-center h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-6 pl-4 transition-all">
-                                <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
-                                <span class="ml-3 text-sm font-medium">Employees</span>
-                            </Link>
+                            <button
+                                type="button"
+                                @click="employeesMenuOpen = !employeesMenuOpen"
+                                :class="{'bg-gray-800 text-white border-blue-500': isEmployeesRoute}"
+                                class="w-full relative flex flex-row items-center justify-between h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-4 pl-4 transition-all"
+                            >
+                                <span class="flex items-center">
+                                    <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                                    <span class="ml-3 text-sm font-medium">Employees</span>
+                                </span>
+                                <svg :class="{'rotate-180': employeesMenuOpen}" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                                </svg>
+                            </button>
+                            <ul v-show="employeesMenuOpen" class="bg-gray-900/60 border-l-4 border-gray-800">
+                                <li>
+                                    <Link :href="route('employees.index')" :class="{'text-white bg-gray-800/80 font-semibold': route().current('employees.index')}" class="flex items-center h-10 pl-12 pr-4 text-sm text-gray-300 hover:text-white hover:bg-gray-800 transition-all">
+                                        Employee List
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link :href="route('employees.fired')" :class="{'text-white bg-gray-800/80 font-semibold': route().current('employees.fired')}" class="flex items-center h-10 pl-12 pr-4 text-sm text-gray-300 hover:text-white hover:bg-gray-800 transition-all">
+                                        Fire Employee
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link :href="route('employees.resigned')" :class="{'text-white bg-gray-800/80 font-semibold': route().current('employees.resigned')}" class="flex items-center h-10 pl-12 pr-4 text-sm text-gray-300 hover:text-white hover:bg-gray-800 transition-all">
+                                        Resign Employee
+                                    </Link>
+                                </li>
+                            </ul>
                         </li>
                         <!-- Email Template Link -->
                         <li>
@@ -246,6 +273,8 @@ import { ref, computed } from 'vue';
 
 const page = usePage();
 const sidebarOpen = ref(false); // Mobile sidebar toggle state
+const isEmployeesRoute = computed(() => route().current('employees.*'));
+const employeesMenuOpen = ref(route().current('employees.*'));
 
 const hasRole = (roleName) => {
     const roles = page.props.auth?.user?.roles;

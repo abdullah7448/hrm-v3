@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         
         // 🟢 Inertia Middleware (Eta add kora holo jate Vue te data pass hoy)
         $middleware->web(append: [
+            \App\Http\Middleware\EnsureAccountIsActive::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
         ]);
 
