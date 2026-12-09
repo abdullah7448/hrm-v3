@@ -3,7 +3,17 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AdminBotApiController;
+use App\Http\Controllers\Api\BiometricWebhookController;
 use App\Http\Controllers\Api\WebApplicationEmployeeApiController;
+
+// ==========================================
+// Biometric WebSocket Bridge / Push API
+// ==========================================
+Route::prefix('biometric')->group(function () {
+    Route::post('/register', [BiometricWebhookController::class, 'register']);
+    Route::post('/offline', [BiometricWebhookController::class, 'offline']);
+    Route::post('/punch', [BiometricWebhookController::class, 'punch']);
+});
 
 // ==========================================
 // External Web Application Scoped Employee API (API Key Auth)

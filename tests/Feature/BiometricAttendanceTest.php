@@ -1,0 +1,170 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Attendance;
+use App\Models\BiometricDevice;
+use App\Models\BiometricLog;
+use App\Models\Company;
+use App\Models\User;
+use App\Services\BiometricAttendanceService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class BiometricAttendanceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $superAdmin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'Company Admin', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'Employee', 'guard_name' => 'web']);
+
+        $this->superAdmin = User::factory()->create([
+            'name' => 'Master Admin',
+            'email' => 'master@hrm.test',
+            'is_active' => true,
+            'employment_status' => 'active',
+        ]);
+        $this->superAdmin->assignRole('Super Admin');
+    }
+
+    public function test_biometric_device_registration_live_punches_and_reprocess(): void
+    {
+        $companyA = Company::create(['name' => 'Company A', 'email' => 'a@test.com', 'status' => 'active']);
+        $companyB = Company::create(['name' => 'Company B', 'email' => 'b@test.com', 'status' => 'active']);
+
+        $empA = User::create([
+            'company_id' => $companyA->id,
+            'name' => 'Rahim Uddin',
+            'email' => 'rahim@a.test',
+            'emp_id' => 'EMP-101',
+            'shift_type' => 'morning',
+            'password' => bcrypt('password123'),
+            'is_active' => true,
+            'employment_status' => 'active',
+        ]);
+        $empA->assignRole('Employee');
+
+        // 1. Register device with Cloud ID P4060645 under Company A
+        $this->actingAs($this->superAdmin)
+            ->withSession(['active_company_id' => $companyA->id])
+            ->post(route('biometric.devices.store'), [
+                'name' => 'Main Gate Machine',
+                'cloud_id' => 'P4060645',
+                'location' => 'Reception',
+                'is_active' => true,
+            ])->assertRedirect();
+
+        $device = BiometricDevice::where('cloud_id', 'P4060645')->firstOrFail();
+        $secret = BiometricAttendanceService::expectedSecret();
+
+        // 2. Unauthorized bridge request fails with 401
+        $this->postJson('/api/biometric/register', ['cloudid' => 'P4060645'])->assertUnauthorized();
+
+        // 3. Authorized WebSocket device reg updates online status and firmware
+        $this->postJson('/api/biometric/register', [
+            'cmd' => 'reg',
+            'cloudid' => 'P4060645',
+            'sn' => 'SN-999888',
+            'remote_ip' => '192.168.1.50',
+            'devinfo' => [
+                'modelname' => 'AI-Face-Pro',
+                'firmware' => 'v6.2',
+                'mac' => 'AA-BB-CC-DD-EE-FF',
+                'useduser' => 12,
+                'usedlog' => 350,
+            ],
+        ], ['X-BIOMETRIC-SECRET' => $secret])
+            ->assertOk()
+            ->assertJsonPath('ret', 'reg')
+            ->assertJsonPath('result', true);
+
+        $device->refresh();
+        $this->assertTrue($device->is_online);
+        $this->assertSame('AI-Face-Pro', $device->model_name);
+
+        // 4. Punch before Enroll ID is mapped -> logged as unmatched_user
+        $this->postJson('/api/biometric/punch', [
+            'cmd' => 'sendlog',
+            'cloudid' => 'P4060645',
+            'count' => 1,
+            'logindex' => 1,
+            'record' => [[
+                'enrollid' => 55,
+                'time' => '2026-12-09 09:05:00',
+                'verify' => 1,
+                'status' => 0,
+            ]],
+        ], ['X-BIOMETRIC-SECRET' => $secret])
+            ->assertOk()
+            ->assertJsonPath('summary.unmatched', 1);
+
+        $unmatchedLog = BiometricLog::where('enroll_id', '55')->firstOrFail();
+        $this->assertSame('unmatched_user', $unmatchedLog->status);
+
+        // 5. Map Employee to Enroll ID 55 and Reprocess -> Attendance created (Present)
+        $this->actingAs($this->superAdmin)
+            ->withSession(['active_company_id' => $companyA->id])
+            ->post(route('biometric.employees.map', $empA->id), [
+                'tipsoi_identifier' => '55',
+                'rfid' => 'RF-5500',
+            ])->assertRedirect();
+
+        $this->actingAs($this->superAdmin)
+            ->withSession(['active_company_id' => $companyA->id])
+            ->post(route('biometric.logs.reprocess', $unmatchedLog->id))
+            ->assertRedirect();
+
+        $att = Attendance::where('user_id', $empA->id)->where('date', '2026-12-09')->firstOrFail();
+        $this->assertSame('09:05:00', $att->check_in);
+        $this->assertSame('present', $att->status);
+
+        // 6. Evening check-out punch via WebSocket bridge -> updates check_out & working_minutes
+        $this->postJson('/api/biometric/punch', [
+            'cmd' => 'sendlog',
+            'cloudid' => 'P4060645',
+            'count' => 1,
+            'logindex' => 2,
+            'record' => [[
+                'enrollid' => 55,
+                'time' => '2026-12-09 17:35:00',
+                'verify' => 1,
+                'status' => 1,
+            ]],
+        ], ['X-BIOMETRIC-SECRET' => $secret])
+            ->assertOk()
+            ->assertJsonPath('summary.processed', 1);
+
+        $att->refresh();
+        $this->assertSame('17:35:00', $att->check_out);
+        $this->assertSame(510, (int) $att->working_minutes);
+
+        // 7. Strict company isolation: Device under Company B cannot match Company A's employee
+        BiometricDevice::create([
+            'company_id' => $companyB->id,
+            'name' => 'Company B Machine',
+            'cloud_id' => 'B9999999',
+            'is_active' => true,
+        ]);
+
+        $this->postJson('/api/biometric/punch', [
+            'cmd' => 'sendlog',
+            'cloudid' => 'B9999999',
+            'count' => 1,
+            'record' => [[
+                'enrollid' => 55,
+                'time' => '2026-12-09 09:20:00',
+                'verify' => 1,
+            ]],
+        ], ['X-BIOMETRIC-SECRET' => $secret])
+            ->assertOk()
+            ->assertJsonPath('summary.unmatched', 1);
+    }
+}

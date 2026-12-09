@@ -171,6 +171,7 @@
 import { ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import { formatDateTime12h } from '@/utils/time';
 
 const props = defineProps({
     webApplication: Object,
@@ -210,7 +211,7 @@ const retryLog = (log) => {
     router.post(route('web-applications.logs.retry', log.id), {}, { preserveScroll: true });
 };
 
-const formatDateTime = (val) => (val ? new Date(val).toLocaleString() : '');
+const formatDateTime = (val) => formatDateTime12h(val, true);
 
 const prettyJson = (raw) => {
     if (!raw) return '';

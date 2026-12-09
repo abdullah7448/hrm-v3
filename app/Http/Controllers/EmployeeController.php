@@ -62,6 +62,56 @@ class EmployeeController extends Controller
         }
 
         $employees = $query->with('roles')->latest()->get();
+
+        if ($status === 'active' && $employees->isNotEmpty()) {
+            $today = \Carbon\Carbon::today()->toDateString();
+            $empIds = $employees->pluck('id');
+
+            $todayAttendances = \App\Models\Attendance::whereIn('user_id', $empIds)
+                ->where('date', $today)
+                ->get()
+                ->keyBy('user_id');
+
+            $todayLeaves = \App\Models\Leave::whereIn('user_id', $empIds)
+                ->where('status', 'approved')
+                ->where('start_date', '<=', $today)
+                ->where('end_date', '>=', $today)
+                ->get()
+                ->keyBy('user_id');
+
+            $employees->each(function ($emp) use ($todayAttendances, $todayLeaves) {
+                $att = $todayAttendances->get($emp->id);
+                $leave = $todayLeaves->get($emp->id);
+
+                if ($att) {
+                    $emp->setAttribute('today_attendance', [
+                        'status' => $att->status,
+                        'check_in' => $att->check_in,
+                        'check_out' => $att->check_out,
+                        'working_minutes' => $att->working_minutes,
+                        'punch_type' => $att->punch_type,
+                    ]);
+                } elseif ($leave) {
+                    $emp->setAttribute('today_attendance', [
+                        'status' => 'leave',
+                        'check_in' => null,
+                        'check_out' => null,
+                        'working_minutes' => null,
+                        'punch_type' => null,
+                        'leave_type' => $leave->leave_type,
+                    ]);
+                } else {
+                    $emp->setAttribute('today_attendance', [
+                        'status' => 'absent',
+                        'check_in' => null,
+                        'check_out' => null,
+                        'working_minutes' => null,
+                        'punch_type' => null,
+                    ]);
+                }
+            });
+        }
+
         $company = $companyId ? Company::with(['webApplications' => fn ($q) => $q->where('is_active', true)->select('web_applications.id', 'web_applications.name', 'web_applications.webhook_url')])->find($companyId) : null;
 
         return Inertia::render('Admin/Employees/Index', [
@@ -781,12 +831,24 @@ class EmployeeController extends Controller
                     $lateCount++;
                 }
 
+                $workingMinutes = $att->working_minutes;
+                if ($workingMinutes === null && $att->check_in && $att->check_out) {
+                    $workingMinutes = (int) round(
+                        \Carbon\Carbon::parse($dateString . ' ' . $att->check_in)
+                            ->diffInMinutes(\Carbon\Carbon::parse($dateString . ' ' . $att->check_out))
+                    );
+                }
+
                 $completeAttendanceList[] = [
                     'id' => $att->id,
                     'date' => $dateString,
                     'check_in' => $att->check_in,
                     'check_out' => $att->check_out,
+                    'working_minutes' => $workingMinutes ? (int) $workingMinutes : null,
+                    'punch_type' => $att->punch_type,
+                    'device_identifier' => $att->device_identifier,
                     'status' => $att->status,
+                    'leave_type' => null,
                     'late_reason' => $att->late_reason,
                     'is_late_approved' => $att->is_late_approved,
                 ];
@@ -797,7 +859,11 @@ class EmployeeController extends Controller
                     'date' => $dateString,
                     'check_in' => null,
                     'check_out' => null,
+                    'working_minutes' => null,
+                    'punch_type' => null,
+                    'device_identifier' => null,
                     'status' => 'leave',
+                    'leave_type' => $leaveDates[$dateString],
                     'late_reason' => null,
                     'is_late_approved' => false,
                 ];
@@ -808,7 +874,11 @@ class EmployeeController extends Controller
                     'date' => $dateString,
                     'check_in' => null,
                     'check_out' => null,
+                    'working_minutes' => null,
+                    'punch_type' => null,
+                    'device_identifier' => null,
                     'status' => 'absent',
+                    'leave_type' => null,
                     'late_reason' => null,
                     'is_late_approved' => false,
                 ];
@@ -901,14 +971,45 @@ class EmployeeController extends Controller
             'net_salary'            => $savedPayroll ? (float) $savedPayroll->net_salary : max(0, round($netSalary)),
         ];
 
+        // Today's live attendance summary for the profile sidebar
+        $todayStr = $today->toDateString();
+        $todayRecord = \App\Models\Attendance::where('user_id', $employee->id)
+            ->where('date', $todayStr)
+            ->first();
+        $todayLeaveRecord = ! $todayRecord
+            ? \App\Models\Leave::where('user_id', $employee->id)
+                ->where('status', 'approved')
+                ->where('start_date', '<=', $todayStr)
+                ->where('end_date', '>=', $todayStr)
+                ->first()
+            : null;
+
+        $todayAttendance = $todayRecord ? [
+            'date' => $todayStr,
+            'status' => $todayRecord->status,
+            'check_in' => $todayRecord->check_in,
+            'check_out' => $todayRecord->check_out,
+            'working_minutes' => $todayRecord->working_minutes,
+            'punch_type' => $todayRecord->punch_type,
+        ] : [
+            'date' => $todayStr,
+            'status' => $todayLeaveRecord ? 'leave' : 'absent',
+            'check_in' => null,
+            'check_out' => null,
+            'working_minutes' => null,
+            'punch_type' => null,
+            'leave_type' => $todayLeaveRecord?->leave_type,
+        ];
+
         return inertia('Admin/Employees/Show', [
-            'employee'      => $employee,
-            'candidateData' => $candidateData,
-            'questions'     => $questions, // 🟢 IQ প্রশ্নগুলো ভিউতে পাঠানো হলো
-            'attendances'   => $completeAttendanceList,
-            'attSummary'    => $attSummary,
-            'filterDate'    => $filterDate,
-            'payroll'       => $payroll, 
+            'employee'        => $employee,
+            'candidateData'   => $candidateData,
+            'questions'       => $questions, // 🟢 IQ প্রশ্নগুলো ভিউতে পাঠানো হলো
+            'attendances'     => $completeAttendanceList,
+            'attSummary'      => $attSummary,
+            'todayAttendance' => $todayAttendance,
+            'filterDate'      => $filterDate,
+            'payroll'         => $payroll, 
         ]);
     }
 

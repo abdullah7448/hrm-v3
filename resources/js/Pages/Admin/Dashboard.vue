@@ -250,7 +250,7 @@
 
                             <p class="text-xs text-slate-300 mt-1.5">
                                 <span v-if="hasCheckedOut">Great job today! Your shift is complete.</span>
-                                <span v-else-if="isCheckedIn">You are currently clocked in since <strong class="text-white font-mono">{{ todayAttendance.check_in }}</strong>.</span>
+                                <span v-else-if="isCheckedIn">You are currently clocked in since <strong class="text-white font-mono">{{ formatTime12h(todayAttendance.check_in) }}</strong>.</span>
                                 <span v-else>Ready to start your day? Click below to record your check-in.</span>
                             </p>
 
@@ -313,11 +313,11 @@
                         <div class="grid grid-cols-2 gap-2 mt-4 pt-4 border-t border-white/15 text-xs">
                             <div class="bg-slate-950/30 rounded-xl p-2.5">
                                 <p class="text-[10px] uppercase tracking-wider text-blue-200/80 font-semibold">Check In</p>
-                                <p class="font-mono font-bold text-white text-sm mt-0.5">{{ todayAttendance?.check_in || '--:--' }}</p>
+                                <p class="font-mono font-bold text-white text-sm mt-0.5">{{ formatTime12h(todayAttendance?.check_in) }}</p>
                             </div>
                             <div class="bg-slate-950/30 rounded-xl p-2.5">
                                 <p class="text-[10px] uppercase tracking-wider text-blue-200/80 font-semibold">Check Out</p>
-                                <p class="font-mono font-bold text-white text-sm mt-0.5">{{ todayAttendance?.check_out || '--:--' }}</p>
+                                <p class="font-mono font-bold text-white text-sm mt-0.5">{{ formatTime12h(todayAttendance?.check_out) }}</p>
                             </div>
                         </div>
                     </div>
@@ -434,8 +434,8 @@
                                             {{ formatShortDate(att.date) }}
                                             <span class="text-xs text-gray-400 font-normal ml-1">{{ formatWeekday(att.date) }}</span>
                                         </td>
-                                        <td class="px-5 py-3.5 text-gray-700 font-mono text-xs">{{ att.check_in || '--:--' }}</td>
-                                        <td class="px-5 py-3.5 text-gray-700 font-mono text-xs">{{ att.check_out || '--:--' }}</td>
+                                        <td class="px-5 py-3.5 text-gray-700 font-mono text-xs whitespace-nowrap">{{ formatTime12h(att.check_in) }}</td>
+                                        <td class="px-5 py-3.5 text-gray-700 font-mono text-xs whitespace-nowrap">{{ formatTime12h(att.check_out) }}</td>
                                         <td class="px-5 py-3.5 text-center">
                                             <span v-if="att.status === 'present'" class="px-2.5 py-1 bg-emerald-100 text-emerald-700 text-xs font-bold rounded-full">Present</span>
                                             <span v-else-if="att.status === 'late'" class="px-2.5 py-1 bg-amber-100 text-amber-700 text-xs font-bold rounded-full">Late</span>
@@ -656,6 +656,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { usePage, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { swalConfirm, swalSuccess } from '@/utils/swal';
+import { formatTime12h } from '@/utils/time';
 
 const page = usePage();
 
@@ -706,18 +707,40 @@ const isEmployee = () => {
 };
 
 // ==========================================
-// Employee Clock Logic
+// Employee Clock & Live Attendance Auto-Sync
 // ==========================================
 const currentTime = ref('');
 let timer;
+let attendanceSyncTimer;
 const updateTime = () => {
-    currentTime.value = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    currentTime.value = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
 };
 onMounted(() => {
     updateTime();
     timer = setInterval(updateTime, 1000);
+
+    attendanceSyncTimer = setInterval(() => {
+        if (document.hidden || showLateModal.value) return;
+        if (isAdmin()) {
+            if (tokenForm.token_name.trim() !== '') return;
+            router.reload({
+                only: ['adminStats'],
+                preserveScroll: true,
+                preserveState: true,
+            });
+        } else {
+            router.reload({
+                only: ['todayAttendance', 'monthlyAttendances', 'monthlySummary', 'employeeDashboard'],
+                preserveScroll: true,
+                preserveState: true,
+            });
+        }
+    }, 5000);
 });
-onUnmounted(() => clearInterval(timer));
+onUnmounted(() => {
+    clearInterval(timer);
+    if (attendanceSyncTimer) clearInterval(attendanceSyncTimer);
+});
 
 const showLateModal = ref(false);
 const lateReasonText = ref('');

@@ -250,6 +250,7 @@ import { ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { swalConfirm, swalSuccess } from '@/utils/swal';
+import { formatDateTime12h } from '@/utils/time';
 
 const props = defineProps({
     webApplications: Array,
@@ -335,10 +336,7 @@ const sampleWebhookPayload = (app) => {
     }, null, 2);
 };
 
-const formatDateTime = (value) => {
-    if (!value) return '';
-    return new Date(value).toLocaleString();
-};
+const formatDateTime = (value) => formatDateTime12h(value, true);
 
 const toggleAppStatus = (app) => {
     router.post(route('web-applications.toggle-status', app.id), {}, { preserveScroll: true });

@@ -13,24 +13,39 @@
                         <p class="text-sm text-indigo-600 font-semibold mt-0.5">{{ todayDate }}</p>
                     </div>
 
-                    <!-- Sync Tipsoi Button -->
-                    <button
-                        @click="syncAttendance"
-                        :disabled="isSyncing"
-                        type="button"
-                        class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-sm font-bold rounded-xl shadow-sm transition flex items-center gap-2"
-                    >
-                        <svg
-                            class="w-4 h-4"
-                            :class="{ 'animate-spin': isSyncing }"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
+                    <!-- Live Badge + Sync Tipsoi Button -->
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <button
+                            type="button"
+                            @click="isLiveSync = !isLiveSync"
+                            :class="isLiveSync
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-gray-100 text-gray-500 border-gray-200'"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold border transition"
+                            title="Auto-refresh attendance every 5 seconds when biometric punches arrive"
                         >
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-                        </svg>
-                        <span>{{ isSyncing ? 'Syncing Machine Data...' : 'Sync Tipsoi Attendance' }}</span>
-                    </button>
+                            <span class="w-2 h-2 rounded-full" :class="isLiveSync ? 'bg-emerald-500 animate-ping' : 'bg-gray-400'"></span>
+                            <span>{{ isLiveSync ? 'Live Auto-Sync ON' : 'Auto-Sync Paused' }}</span>
+                        </button>
+
+                        <button
+                            @click="syncAttendance"
+                            :disabled="isSyncing"
+                            type="button"
+                            class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-sm font-bold rounded-xl shadow-sm transition flex items-center gap-2"
+                        >
+                            <svg
+                                class="w-4 h-4"
+                                :class="{ 'animate-spin': isSyncing }"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                            </svg>
+                            <span>{{ isSyncing ? 'Syncing Machine Data...' : 'Sync Tipsoi Attendance' }}</span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Tabs + Date-Wise Filter Bar -->
@@ -183,7 +198,9 @@
                                             <span v-else>{{ emp.name?.charAt(0) || 'U' }}</span>
                                         </div>
                                         <div class="ml-3">
-                                            <p class="text-sm font-bold text-gray-900">{{ emp.name }}</p>
+                                            <Link :href="route('employees.show', emp.id)" class="text-sm font-bold text-gray-900 hover:text-blue-600 transition">
+                                                {{ emp.name }}
+                                            </Link>
                                             <p class="text-xs text-gray-500">{{ emp.email }}</p>
                                         </div>
                                     </div>
@@ -196,8 +213,8 @@
                                     <span v-else-if="emp.status === 'leave'" class="px-2.5 py-1 bg-sky-100 text-sky-700 text-xs font-bold rounded-full capitalize">On Leave</span>
                                     <span v-else class="px-2.5 py-1 bg-rose-100 text-rose-700 text-xs font-bold rounded-full capitalize">Absent</span>
                                 </td>
-                                <td class="p-4 text-xs text-gray-700 font-mono whitespace-nowrap">{{ emp.check_in || '--:--' }}</td>
-                                <td class="p-4 text-xs text-gray-700 font-mono whitespace-nowrap">{{ emp.check_out || '--:--' }}</td>
+                                <td class="p-4 text-xs text-gray-700 font-mono whitespace-nowrap">{{ formatTime12h(emp.check_in) }}</td>
+                                <td class="p-4 text-xs text-gray-700 font-mono whitespace-nowrap">{{ formatTime12h(emp.check_out) }}</td>
 
                                 <td class="p-4 text-sm text-gray-600">
                                     <div v-if="emp.ip_address" class="text-xs font-mono text-gray-500 mb-1">
@@ -239,8 +256,9 @@
 <script setup>
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { usePage, Link, router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { swalConfirm, swalSuccess, swalError, swalWarning } from '@/utils/swal';
+import { formatTime12h } from '@/utils/time';
 
 const page = usePage();
 const attendanceList = computed(() => page.props.attendanceList || []);
@@ -255,6 +273,23 @@ watch(() => page.props.selectedDate, (val) => {
 
 const currentFilter = ref('all');
 const searchQuery = ref('');
+const isLiveSync = ref(true);
+let liveSyncTimer = null;
+
+onMounted(() => {
+    liveSyncTimer = setInterval(() => {
+        if (!isLiveSync.value || document.hidden) return;
+        router.reload({
+            only: ['attendanceList', 'summary'],
+            preserveScroll: true,
+            preserveState: true,
+        });
+    }, 5000);
+});
+
+onUnmounted(() => {
+    if (liveSyncTimer) clearInterval(liveSyncTimer);
+});
 
 const filteredAttendanceList = computed(() => {
     const q = searchQuery.value.trim().toLowerCase();

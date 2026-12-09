@@ -101,6 +101,9 @@ class ProfileController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        // Employees are not allowed to permanently delete their own account.
+        abort_unless($request->user()->is_admin, 403, 'Account deletion is disabled for employees.');
+
         $request->validate([
             'password' => ['required', 'current_password'],
         ]);

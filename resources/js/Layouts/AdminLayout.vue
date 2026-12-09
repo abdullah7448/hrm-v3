@@ -81,6 +81,14 @@
                                 <span class="ml-3 text-sm font-medium">Web Applications</span>
                             </Link>
                         </li>
+
+                        <!-- Biometric (Global Super Admin Shortcut when not inside a specific company) -->
+                        <li v-if="!$page.props.active_company">
+                            <Link :href="route('biometric.index')" :class="{'bg-gray-800 text-white border-blue-500': route().current('biometric.*')}" class="relative flex flex-row items-center h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-6 pl-4 transition-all">
+                                <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"></path></svg>
+                                <span class="ml-3 text-sm font-medium">Biometric</span>
+                            </Link>
+                        </li>
                         
                         <!-- Subscriptions -->
                         <li>
@@ -185,6 +193,14 @@
                             </Link>
                         </li>
 
+                        <!-- Biometric Attendance Devices & Logs -->
+                        <li>
+                            <Link :href="route('biometric.index')" :class="{'bg-gray-800 text-white border-blue-500': route().current('biometric.*')}" class="relative flex flex-row items-center h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-6 pl-4 transition-all">
+                                <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"></path></svg>
+                                <span class="ml-3 text-sm font-medium">Biometric</span>
+                            </Link>
+                        </li>
+
                         <!-- Leave Requests Link (Admin View) -->
                         <li>
                             <Link :href="route('leaves.index')" :class="{'bg-gray-800 text-white border-blue-500': route().current('leaves.index')}" class="relative flex flex-row items-center h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-6 pl-4 transition-all">
@@ -269,13 +285,13 @@
             
             <!-- Header with Mobile Hamburger Toggle Button -->
             <header class="bg-white shadow-sm sticky top-0 z-10 flex items-center justify-between px-6 lg:px-8 h-20">
-                <div class="flex items-center gap-4">
+                <div class="flex items-center gap-4 flex-1 min-w-0">
                     <!-- Hamburger Toggle Button (Mobile Only) -->
-                    <button @click="sidebarOpen = !sidebarOpen" class="text-gray-500 hover:text-gray-700 lg:hidden focus:outline-none">
+                    <button @click="sidebarOpen = !sidebarOpen" class="text-gray-500 hover:text-gray-700 lg:hidden focus:outline-none shrink-0">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
                     </button>
-                    
-                    <div class="text-xl font-bold text-gray-800">
+
+                    <div class="text-xl font-bold text-gray-800 flex-1 min-w-0">
                         <slot name="header">Dashboard</slot>
                     </div>
                 </div>

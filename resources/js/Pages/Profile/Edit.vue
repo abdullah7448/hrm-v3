@@ -4,7 +4,10 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import DeleteUserForm from './Partials/DeleteUserForm.vue';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm.vue';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm.vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
+
+// Employees can never delete their own account; only admins see the Danger Zone.
+const canDeleteAccount = computed(() => Boolean(usePage().props.auth?.user?.is_admin));
 
 const props = defineProps({
     mustVerifyEmail: {
@@ -194,7 +197,7 @@ const formatDate = (dateStr) => {
                     </div>
 
                     <!-- Danger Zone -->
-                    <div class="bg-white rounded-2xl shadow-sm border border-rose-200/80 p-6 sm:p-8">
+                    <div v-if="canDeleteAccount" class="bg-white rounded-2xl shadow-sm border border-rose-200/80 p-6 sm:p-8">
                         <DeleteUserForm />
                     </div>
                 </div>

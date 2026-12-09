@@ -69,6 +69,70 @@
                                     <p class="text-sm font-medium text-gray-800 mt-0.5">{{ employee.phone || candidateData?.phone || 'Not Provided' }}</p>
                                 </div>
                             </div>
+                            <div v-if="employee.tipsoi_identifier" class="flex items-start gap-3">
+                                <div class="mt-1 p-2 bg-indigo-50 text-indigo-500 rounded-lg"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"></path></svg></div>
+                                <div>
+                                    <p class="text-xs text-gray-400 font-semibold uppercase tracking-wider">Biometric ID</p>
+                                    <p class="text-sm font-mono font-bold text-indigo-700 mt-0.5">{{ employee.tipsoi_identifier }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Today's Live Attendance Sidebar Card -->
+                    <div
+                        v-if="todayAttendance"
+                        @click="activeTab = 'attendance'"
+                        class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 cursor-pointer hover:border-blue-300 transition space-y-3"
+                    >
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-gray-500">Today's Attendance</span>
+                            <span class="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+                                LIVE
+                            </span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span
+                                v-if="todayAttendance.status === 'present'"
+                                class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs font-extrabold rounded-full"
+                            >
+                                Present
+                            </span>
+                            <span
+                                v-else-if="todayAttendance.status === 'late'"
+                                class="px-3 py-1 bg-amber-100 text-amber-700 text-xs font-extrabold rounded-full"
+                            >
+                                Late
+                            </span>
+                            <span
+                                v-else-if="todayAttendance.status === 'leave'"
+                                class="px-3 py-1 bg-sky-100 text-sky-700 text-xs font-extrabold rounded-full"
+                            >
+                                {{ todayAttendance.leave_type || 'On Leave' }}
+                            </span>
+                            <span
+                                v-else
+                                class="px-3 py-1 bg-rose-100 text-rose-700 text-xs font-extrabold rounded-full"
+                            >
+                                Absent
+                            </span>
+                            <span v-if="todayAttendance.punch_type" class="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded capitalize">
+                                {{ todayAttendance.punch_type }}
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-gray-100 text-xs">
+                            <div class="bg-slate-50 rounded-xl p-2.5">
+                                <span class="text-[10px] font-bold uppercase text-gray-400 block">Check In</span>
+                                <span class="font-mono font-bold text-emerald-700">{{ formatTime12h(todayAttendance.check_in) }}</span>
+                            </div>
+                            <div class="bg-slate-50 rounded-xl p-2.5">
+                                <span class="text-[10px] font-bold uppercase text-gray-400 block">Check Out</span>
+                                <span class="font-mono font-bold text-slate-700">{{ formatTime12h(todayAttendance.check_out) }}</span>
+                            </div>
+                        </div>
+                        <div v-if="todayAttendance.working_minutes" class="text-[11px] text-center font-bold text-indigo-600 bg-indigo-50/70 rounded-lg py-1">
+                            Logged: {{ formatDuration(todayAttendance.working_minutes) }}
                         </div>
                     </div>
                 </div>
@@ -308,7 +372,21 @@
                         <div v-show="activeTab === 'attendance'" class="animate-fade-in">
                             <div class="p-6 md:p-8">
                                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-                                    <h3 class="text-lg font-bold text-gray-900">Attendance Tracker</h3>
+                                    <div class="flex items-center gap-3">
+                                        <h3 class="text-lg font-bold text-gray-900">Attendance Tracker</h3>
+                                        <button
+                                            type="button"
+                                            @click="isLiveAttendanceSync = !isLiveAttendanceSync"
+                                            :class="isLiveAttendanceSync
+                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                : 'bg-gray-100 text-gray-500 border-gray-200'"
+                                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition"
+                                            title="Auto-updates every 5 seconds when employee punches on biometric machine"
+                                        >
+                                            <span class="w-2 h-2 rounded-full" :class="isLiveAttendanceSync ? 'bg-emerald-500 animate-ping' : 'bg-gray-400'"></span>
+                                            <span>{{ isLiveAttendanceSync ? 'Live Sync ON' : 'Paused' }}</span>
+                                        </button>
+                                    </div>
                                     
                                     <!-- Filter Tool -->
                                     <div class="flex items-center gap-3 bg-gray-50 p-2 rounded-lg border border-gray-200">
@@ -327,7 +405,7 @@
                                 </div>
 
                                 <!-- Summary Mini-Cards -->
-                                <div class="grid grid-cols-3 gap-4 mb-6">
+                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
                                     <div class="p-4 bg-green-50 rounded-xl border border-green-100 text-center">
                                         <h4 class="text-2xl font-black text-green-600">{{ attSummary.present }}</h4>
                                         <p class="text-xs font-bold text-green-800 uppercase mt-1">Present</p>
@@ -335,6 +413,10 @@
                                     <div class="p-4 bg-yellow-50 rounded-xl border border-yellow-100 text-center">
                                         <h4 class="text-2xl font-black text-yellow-600">{{ attSummary.late }}</h4>
                                         <p class="text-xs font-bold text-yellow-800 uppercase mt-1">Late</p>
+                                    </div>
+                                    <div class="p-4 bg-sky-50 rounded-xl border border-sky-100 text-center">
+                                        <h4 class="text-2xl font-black text-sky-600">{{ attSummary.leave || 0 }}</h4>
+                                        <p class="text-xs font-bold text-sky-800 uppercase mt-1">On Leave</p>
                                     </div>
                                     <div class="p-4 bg-red-50 rounded-xl border border-red-100 text-center">
                                         <h4 class="text-2xl font-black text-red-500">{{ attSummary.absent }}</h4>
@@ -351,27 +433,41 @@
                                             <th class="p-4 font-bold">Date</th>
                                             <th class="p-4 font-bold">Check In</th>
                                             <th class="p-4 font-bold">Check Out</th>
+                                            <th class="p-4 font-bold">Hours / Mode</th>
                                             <th class="p-4 font-bold text-center">Status</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-gray-50">
                                         <tr v-for="att in attendances" :key="att.date" class="hover:bg-blue-50/50 transition">
-                                            <td class="p-4 text-sm font-medium text-gray-900">{{ att.date }}</td>
-                                            <td class="p-4 text-sm text-gray-600 font-mono">{{ att.check_in || '--:--' }}</td>
-                                            <td class="p-4 text-sm text-gray-600 font-mono">{{ att.check_out || '--:--' }}</td>
-                                            <td class="p-4 text-center">
+                                            <td class="p-4 text-sm font-medium text-gray-900 whitespace-nowrap">{{ att.date }}</td>
+                                            <td class="p-4 text-sm text-gray-600 font-mono whitespace-nowrap">{{ formatTime12h(att.check_in) }}</td>
+                                            <td class="p-4 text-sm text-gray-600 font-mono whitespace-nowrap">{{ formatTime12h(att.check_out) }}</td>
+                                            <td class="p-4 text-xs whitespace-nowrap">
+                                                <div class="flex items-center gap-1.5">
+                                                    <span v-if="att.working_minutes" class="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">
+                                                        {{ formatDuration(att.working_minutes) }}
+                                                    </span>
+                                                    <span v-if="att.punch_type" class="capitalize font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
+                                                        {{ att.punch_type }}
+                                                    </span>
+                                                    <span v-if="!att.working_minutes && !att.punch_type" class="text-gray-300">--</span>
+                                                </div>
+                                            </td>
+                                            <td class="p-4 text-center whitespace-nowrap">
                                                 <span v-if="att.status === 'present'" class="px-2 py-1 bg-green-100 text-green-700 text-xs font-bold rounded capitalize">Present</span>
                                                 <span v-else-if="att.status === 'late'" class="px-2 py-1 bg-yellow-100 text-yellow-700 text-xs font-bold rounded capitalize">
                                                     Late <span v-if="att.is_late_approved" class="text-green-700 font-bold">(Approved)</span>
                                                 </span>
-                                                <span v-else-if="att.status === 'leave'" class="px-2 py-1 bg-blue-100 text-blue-700 text-xs font-bold rounded capitalize">On Leave</span>
+                                                <span v-else-if="att.status === 'leave'" class="px-2 py-1 bg-blue-100 text-blue-700 text-xs font-bold rounded capitalize">{{ att.leave_type || 'On Leave' }}</span>
                                                 <span v-else class="px-2 py-1 bg-red-100 text-red-700 text-xs font-bold rounded capitalize">Absent</span>
                                             </td>
                                         </tr>
                                         <tr v-if="attendances.length === 0">
-                                            <td colspan="4" class="p-12 text-center flex flex-col items-center justify-center">
-                                                <svg class="w-12 h-12 text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                                                <p class="text-gray-500 font-medium">No attendance records found for {{ attSummary.month_name }}.</p>
+                                            <td colspan="5" class="p-12 text-center">
+                                                <div class="flex flex-col items-center justify-center">
+                                                    <svg class="w-12 h-12 text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                                                    <p class="text-gray-500 font-medium">No attendance records found for {{ attSummary.month_name }}.</p>
+                                                </div>
                                             </td>
                                         </tr>
                                     </tbody>
@@ -881,10 +977,11 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { swalConfirm, swalSuccess, swalError, swalWarning } from '@/utils/swal';
+import { formatTime12h } from '@/utils/time';
 
 const props = defineProps({
     employee: Object,
@@ -892,6 +989,7 @@ const props = defineProps({
     questions: { type: Array, default: () => [] },
     attendances: Array,
     attSummary: Object,
+    todayAttendance: { type: Object, default: null },
     filterDate: String,
     payroll: Object,
 });
@@ -1001,11 +1099,44 @@ const confirmTerminate = async () => {
     }
 };
 
-// 4. Date Formatter
+// 4. Date & Duration Formatter
 const formatDate = (dateString) => {
     const options = { year: 'numeric', month: 'long', day: 'numeric' };
     return new Date(dateString).toLocaleDateString('en-US', options);
 };
+
+const formatDuration = (minutes) => {
+    const m = Math.round(Number(minutes || 0));
+    if (!m) return '--';
+    const hrs = Math.floor(m / 60);
+    const rem = m % 60;
+    if (hrs && rem) return `${hrs}h ${rem}m`;
+    if (hrs) return `${hrs}h`;
+    return `${rem}m`;
+};
+
+// Live Biometric Attendance Auto-Sync (every 5 seconds)
+const isLiveAttendanceSync = ref(true);
+let attendanceSyncTimer = null;
+
+onMounted(() => {
+    attendanceSyncTimer = setInterval(() => {
+        if (!isLiveAttendanceSync.value || document.hidden) return;
+        const reloadProps = ['attendances', 'attSummary', 'todayAttendance'];
+        if (!payrollForm.isDirty && !props.payroll?.is_saved) {
+            reloadProps.push('payroll');
+        }
+        router.reload({
+            only: reloadProps,
+            preserveScroll: true,
+            preserveState: true,
+        });
+    }, 5000);
+});
+
+onUnmounted(() => {
+    if (attendanceSyncTimer) clearInterval(attendanceSyncTimer);
+});
 
 // 5. Month Filter Logic (Attendance & Payroll উভয় ট্যাবে কাজ করবে)
 const selectedMonthYear = ref(props.filterDate);
@@ -1251,27 +1382,6 @@ const printPaySlip = () => {
     window.location.reload();
 };
 </script>
-
-<style scoped>
-/* Custom Scrollbar for Tables & Tabs */
-.custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
-.custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-.custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-
-/* Hide scrollbar for Tabs on mobile but keep functionality */
-.no-scrollbar::-webkit-scrollbar { display: none; }
-.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-/* Smooth fade in animation for tabs */
-.animate-fade-in {
-    animation: fadeIn 0.3s ease-in-out;
-}
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(5px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-</style>
 
 <style scoped>
 /* Custom Scrollbar for Tables & Tabs */

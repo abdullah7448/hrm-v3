@@ -35,6 +35,10 @@
                                 <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold capitalize">
                                     {{ $page.props.auth?.user?.shift_type || 'morning' }} Shift
                                 </span>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/30 text-emerald-100 text-[11px] font-bold">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-ping"></span>
+                                    Live Sync
+                                </span>
                             </div>
                             <h2 class="text-xl sm:text-2xl font-black tracking-tight text-white">
                                 {{ summary.month_name || 'Attendance Log' }}
@@ -234,7 +238,7 @@
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span v-if="att.check_in" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-mono text-xs font-bold border border-emerald-100">
                                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                        {{ att.check_in }}
+                                        {{ formatTime12h(att.check_in) }}
                                     </span>
                                     <span v-else class="text-gray-300 font-mono text-xs">--:--</span>
                                 </td>
@@ -243,7 +247,7 @@
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span v-if="att.check_out" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-mono text-xs font-bold border border-slate-200">
                                         <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
-                                        {{ att.check_out }}
+                                        {{ formatTime12h(att.check_out) }}
                                     </span>
                                     <span v-else-if="att.check_in && isToday(att.date)" class="text-xs font-semibold text-blue-600">Active shift</span>
                                     <span v-else class="text-gray-300 font-mono text-xs">--:--</span>
@@ -380,7 +384,8 @@
 <script setup>
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { usePage, router, useForm } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { formatTime12h } from '@/utils/time';
 
 const page = usePage();
 
@@ -484,4 +489,21 @@ const applyFilter = () => {
         preserveScroll: true,
     });
 };
+
+let liveSyncTimer = null;
+
+onMounted(() => {
+    liveSyncTimer = setInterval(() => {
+        if (document.hidden || showModal.value) return;
+        router.reload({
+            only: ['attendances', 'summary'],
+            preserveScroll: true,
+            preserveState: true,
+        });
+    }, 5000);
+});
+
+onUnmounted(() => {
+    if (liveSyncTimer) clearInterval(liveSyncTimer);
+});
 </script>

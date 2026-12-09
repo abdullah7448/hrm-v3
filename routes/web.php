@@ -9,6 +9,7 @@ use App\Http\Controllers\CandidateFunnelController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\BiometricController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\LeaveController;
@@ -116,6 +117,21 @@ Route::middleware(['auth', 'verified', 'role:Company Admin|Super Admin'])->group
     Route::get('/company/attendance/today', [AttendanceController::class, 'companyTodayAttendance'])->name('company.attendance.today');
     Route::post('/attendance/{id}/approve-late', [AttendanceController::class, 'approveLate'])->name('attendance.approve-late');
     Route::patch('/leaves/{id}/status', [LeaveController::class, 'updateStatus'])->name('leaves.update-status');
+
+    // Biometric Attendance Devices, Mapping & Live Logs
+    Route::prefix('biometric')->name('biometric.')->group(function () {
+        Route::get('/', [BiometricController::class, 'index'])->name('index');
+        Route::get('/live-feed', [BiometricController::class, 'liveFeed'])->name('live-feed');
+        Route::post('/devices', [BiometricController::class, 'storeDevice'])->name('devices.store');
+        Route::put('/devices/{device}', [BiometricController::class, 'updateDevice'])->name('devices.update');
+        Route::delete('/devices/{device}', [BiometricController::class, 'destroyDevice'])->name('devices.destroy');
+        Route::post('/devices/{device}/toggle', [BiometricController::class, 'toggleDevice'])->name('devices.toggle');
+        Route::post('/employees/{employee}/map', [BiometricController::class, 'mapEmployee'])->name('employees.map');
+        Route::post('/simulate-punch', [BiometricController::class, 'simulatePunch'])->name('simulate');
+        Route::post('/logs/{log}/reprocess', [BiometricController::class, 'reprocessLog'])->name('logs.reprocess');
+        Route::delete('/logs/{log}', [BiometricController::class, 'destroyLog'])->name('logs.destroy');
+        Route::delete('/logs', [BiometricController::class, 'clearLogs'])->name('logs.clear');
+    });
  
     // API Token Management Routes (ড্যাশবোর্ড থেকে টোকেন বানানো ও ডিলিট করার জন্য)
     Route::post('/api-tokens/generate', [\App\Http\Controllers\DashboardController::class, 'generateApiToken'])->name('api-tokens.generate');

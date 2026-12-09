@@ -91,9 +91,9 @@
                 <div class="col-span-1 md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 border-t pt-4 bg-gray-50 p-4 rounded">
                     <h3 class="col-span-1 md:col-span-2 text-md font-bold text-gray-700">Attendance Device Details</h3>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Tipsoi Identifier / 3rd Party ID</label>
-                        <!-- 🟢 Disabled করা হলো যাতে কেউ এডিট বা ম্যাচিং আইডি পরিবর্তন করতে না পারে -->
-                        <input type="text" v-model="form.tipsoi_identifier" class="mt-1 w-full border border-gray-300 rounded p-2 bg-gray-100 text-gray-500 cursor-not-allowed" disabled />
+                        <label class="block text-sm font-medium text-gray-700">Tipsoi Identifier / Biometric Enroll ID</label>
+                        <input type="text" v-model="form.tipsoi_identifier" placeholder="e.g. 1 or 101 (Device Enroll ID)" class="mt-1 w-full border border-gray-300 rounded p-2 bg-white text-gray-900 focus:ring-amber-500 focus:border-amber-500" />
+                        <div v-if="form.errors.tipsoi_identifier" class="text-red-500 text-xs mt-1">{{ form.errors.tipsoi_identifier }}</div>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700">RFID Card Number</label>

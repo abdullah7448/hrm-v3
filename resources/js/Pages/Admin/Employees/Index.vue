@@ -35,7 +35,15 @@
             <div class="p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-center bg-gray-50 gap-4">
                 <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
                     <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
-                    {{ listTitle }} ({{ employees.length }})
+                    <span>{{ listTitle }} ({{ employees.length }})</span>
+                    <span
+                        v-if="status === 'active'"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        title="Today's attendance updates automatically every 5 seconds"
+                    >
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+                        Live Attendance
+                    </span>
                 </h3>
                 
                 <div class="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
@@ -66,6 +74,7 @@
                         <tr class="bg-white border-b border-gray-100 text-gray-500 text-xs uppercase tracking-wider">
                             <th class="p-4 font-semibold">Employee Details</th>
                             <th class="p-4 font-semibold">Contact Info</th>
+                            <th v-if="status === 'active'" class="p-4 font-semibold">Today's Attendance</th>
                             <th class="p-4 font-semibold text-center">Status</th>
                             <th class="p-4 font-semibold text-right">Actions</th>
                         </tr>
@@ -97,6 +106,45 @@
                             <td class="p-4">
                                 <div class="text-sm font-medium text-gray-800">{{ employee.email }}</div>
                                 <div class="text-xs text-gray-500 mt-1">{{ employee.phone || 'N/A' }}</div>
+                            </td>
+
+                            <!-- Today's Live Attendance (Active List Only) -->
+                            <td v-if="status === 'active'" class="p-4 whitespace-nowrap">
+                                <div v-if="employee.today_attendance" class="space-y-1">
+                                    <span
+                                        v-if="employee.today_attendance.status === 'present'"
+                                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-emerald-100 text-emerald-700 text-xs font-bold rounded-full"
+                                    >
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                        Present
+                                    </span>
+                                    <span
+                                        v-else-if="employee.today_attendance.status === 'late'"
+                                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-amber-100 text-amber-700 text-xs font-bold rounded-full"
+                                    >
+                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                        Late
+                                    </span>
+                                    <span
+                                        v-else-if="employee.today_attendance.status === 'leave'"
+                                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-sky-100 text-sky-700 text-xs font-bold rounded-full"
+                                    >
+                                        On Leave
+                                    </span>
+                                    <span
+                                        v-else
+                                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-rose-50 text-rose-600 text-xs font-bold rounded-full"
+                                    >
+                                        Absent
+                                    </span>
+                                    <div v-if="employee.today_attendance.check_in" class="text-[11px] font-mono text-gray-500">
+                                        In: <span class="text-gray-800 font-semibold">{{ formatTime12h(employee.today_attendance.check_in) }}</span>
+                                        <span v-if="employee.today_attendance.check_out">
+                                            · Out: <span class="text-gray-800 font-semibold">{{ formatTime12h(employee.today_attendance.check_out) }}</span>
+                                        </span>
+                                    </div>
+                                </div>
+                                <span v-else class="text-xs text-gray-400">--</span>
                             </td>
 
                             <!-- Status -->
@@ -172,7 +220,7 @@
 
                         <!-- Empty State -->
                         <tr v-if="employees.length === 0">
-                            <td colspan="4" class="p-10 text-center text-gray-500 font-medium">
+                            <td :colspan="status === 'active' ? 5 : 4" class="p-10 text-center text-gray-500 font-medium">
                                 <svg class="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
                                 {{ emptyMessage }}
                             </td>
@@ -236,6 +284,7 @@ import { router, Link } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import debounce from 'lodash/debounce';
 import { swalConfirm } from '@/utils/swal';
+import { formatTime12h } from '@/utils/time';
 
 const props = defineProps({
     employees: Array,
@@ -324,14 +373,28 @@ const closeDropdown = () => {
     activeDropdownEmployee.value = null;
 };
 
+let liveAttendanceTimer = null;
+
 onMounted(() => {
     window.addEventListener('click', closeDropdown);
     window.addEventListener('scroll', closeDropdown, true);
+
+    if (props.status === 'active') {
+        liveAttendanceTimer = setInterval(() => {
+            if (document.hidden || activeDropdownEmployee.value) return;
+            router.reload({
+                only: ['employees'],
+                preserveScroll: true,
+                preserveState: true,
+            });
+        }, 5000);
+    }
 });
 
 onBeforeUnmount(() => {
     window.removeEventListener('click', closeDropdown);
     window.removeEventListener('scroll', closeDropdown, true);
+    if (liveAttendanceTimer) clearInterval(liveAttendanceTimer);
 });
 
 // Send Mail Logic
