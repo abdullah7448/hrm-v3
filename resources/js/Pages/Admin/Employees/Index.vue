@@ -210,6 +210,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { router, Link } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import debounce from 'lodash/debounce';
+import { swalConfirm } from '@/utils/swal';
 
 const props = defineProps({
     employees: Array,
@@ -288,8 +289,15 @@ onBeforeUnmount(() => {
 });
 
 // Send Mail Logic
-const sendMail = (employee) => {
-    if (confirm(`Send email to ${employee.name} (${employee.email})?`)) {
+const sendMail = async (employee) => {
+    const confirmed = await swalConfirm({
+        title: 'Send Email?',
+        text: `Send email to ${employee.name} (${employee.email})?`,
+        confirmButtonText: 'Yes, Send Mail',
+        confirmButtonColor: '#059669',
+        icon: 'question',
+    });
+    if (confirmed) {
         router.post(route('employees.send-mail', employee.id), {}, {
             preserveScroll: true,
         });
@@ -297,14 +305,33 @@ const sendMail = (employee) => {
 };
 
 // Fire / Resign / Restore Status Logic
-const updateEmployeeStatus = (employee, newStatus) => {
+const updateEmployeeStatus = async (employee, newStatus) => {
     closeDropdown();
-    const labels = {
-        fired: `Move ${employee.name} to Fired Employees?`,
-        resigned: `Move ${employee.name} to Resigned Employees?`,
-        active: `Restore ${employee.name} back to Active Employees?`,
+    const configs = {
+        fired: {
+            title: 'Fire Employee?',
+            text: `Move ${employee.name} to Fired Employees and freeze their account?`,
+            confirmButtonText: 'Yes, Fire & Freeze',
+            confirmButtonColor: '#ea580c',
+            icon: 'warning',
+        },
+        resigned: {
+            title: 'Mark as Resigned?',
+            text: `Move ${employee.name} to Resigned Employees and freeze their account?`,
+            confirmButtonText: 'Yes, Resign & Freeze',
+            confirmButtonColor: '#d97706',
+            icon: 'warning',
+        },
+        active: {
+            title: 'Restore Employee?',
+            text: `Restore ${employee.name} back to Active Employees and unfreeze their account?`,
+            confirmButtonText: 'Yes, Restore',
+            confirmButtonColor: '#059669',
+            icon: 'question',
+        },
     };
-    if (confirm(labels[newStatus])) {
+    const confirmed = await swalConfirm(configs[newStatus]);
+    if (confirmed) {
         router.post(route('employees.update-status', employee.id), { status: newStatus }, {
             preserveScroll: true,
         });
@@ -312,9 +339,16 @@ const updateEmployeeStatus = (employee, newStatus) => {
 };
 
 // Permanent Delete Logic
-const confirmTerminate = (employee) => {
+const confirmTerminate = async (employee) => {
     closeDropdown();
-    if (confirm(`Are you absolutely sure you want to permanently DELETE ${employee.name}? \n\nThis will delete their record, files, and remove them from Tipsoi.`)) {
+    const confirmed = await swalConfirm({
+        title: 'Delete Permanently?',
+        text: `Are you absolutely sure you want to permanently DELETE ${employee.name}? This will delete their record, files, and remove them from Tipsoi.`,
+        confirmButtonText: 'Yes, Delete',
+        confirmButtonColor: '#dc2626',
+        icon: 'error',
+    });
+    if (confirmed) {
         router.delete(route('employees.terminate', employee.id), {
             preserveScroll: true
         });

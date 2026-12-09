@@ -368,6 +368,7 @@
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { usePage, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, onMounted, onUnmounted } from 'vue';
+import { swalConfirm, swalSuccess } from '@/utils/swal';
 
 const page = usePage();
 
@@ -386,8 +387,14 @@ const generateToken = () => {
     });
 };
 
-const revokeToken = (id) => {
-    if(confirm('Are you sure you want to revoke this API Token? It will stop working immediately.')) {
+const revokeToken = async (id) => {
+    const confirmed = await swalConfirm({
+        title: 'Revoke API Token?',
+        text: 'Are you sure you want to revoke this API Token? It will stop working immediately.',
+        confirmButtonText: 'Yes, Revoke',
+        confirmButtonColor: '#dc2626',
+    });
+    if (confirmed) {
         router.delete('/api-tokens/' + id + '/revoke', {
             preserveScroll: true
         });
@@ -459,7 +466,7 @@ const handleCheckIn = () => {
         onSuccess: () => {
             showLateModal.value = false;
             lateReasonText.value = '';
-            alert('Checked In Successfully!');
+            swalSuccess('Checked In Successfully!');
         }
     });
 };
@@ -467,7 +474,7 @@ const handleCheckIn = () => {
 const handleCheckOut = () => {
     router.post(route('attendance.check-out'), {}, {
         preserveScroll: true,
-        onSuccess: () => alert('Checked Out Successfully!')
+        onSuccess: () => swalSuccess('Checked Out Successfully!')
     });
 };
 </script>

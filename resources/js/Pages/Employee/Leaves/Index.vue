@@ -90,6 +90,7 @@
 <script setup>
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { useForm } from '@inertiajs/vue3';
+import { swalSuccess } from '@/utils/swal';
 
 defineProps({
     leaves: Array,
@@ -107,7 +108,7 @@ const submitLeave = () => {
         preserveScroll: true,
         onSuccess: () => {
             form.reset();
-            alert('Leave application submitted successfully!');
+            swalSuccess('Leave application submitted successfully!');
         }
     });
 };

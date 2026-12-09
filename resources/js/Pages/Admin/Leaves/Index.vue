@@ -82,18 +82,25 @@
 <script setup>
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { router } from '@inertiajs/vue3';
+import { swalConfirm, swalSuccess } from '@/utils/swal';
 
 defineProps({
     leaves: Array,
 });
 
-const updateStatus = (id, status) => {
-    if (confirm(`Are you sure you want to ${status} this leave request?`)) {
+const updateStatus = async (id, status) => {
+    const confirmed = await swalConfirm({
+        title: `${status === 'approved' ? 'Approve' : 'Reject'} Leave Request?`,
+        text: `Are you sure you want to ${status} this leave request?`,
+        confirmButtonText: `Yes, ${status}`,
+        confirmButtonColor: status === 'approved' ? '#059669' : '#dc2626',
+    });
+    if (confirmed) {
         router.patch(route('leaves.update-status', id), {
             status: status
         }, {
             preserveScroll: true,
-            onSuccess: () => alert(`Leave request ${status} successfully!`)
+            onSuccess: () => swalSuccess(`Leave request ${status} successfully!`)
         });
     }
 };

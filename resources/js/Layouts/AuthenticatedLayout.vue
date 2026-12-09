@@ -1,13 +1,27 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
+import { swalSuccess, swalError } from '@/utils/swal';
 
+const page = usePage();
 const showingNavigationDropdown = ref(false);
+
+watch(
+    () => page.props.flash,
+    (flash) => {
+        if (flash?.success) {
+            swalSuccess(flash.success);
+        } else if (flash?.error) {
+            swalError(flash.error);
+        }
+    },
+    { immediate: true }
+);
 </script>
 
 <template>

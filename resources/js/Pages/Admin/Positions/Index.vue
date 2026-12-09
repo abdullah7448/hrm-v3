@@ -191,6 +191,7 @@
 import { ref, computed } from 'vue';
 import { useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import { swalConfirm } from '@/utils/swal';
 
 const props = defineProps({
     positions: Array,
@@ -288,8 +289,14 @@ const submitQuestion = () => {
     });
 };
 
-const deleteQuestion = (id) => {
-    if(confirm('Are you sure you want to delete this question?')) {
+const deleteQuestion = async (id) => {
+    const confirmed = await swalConfirm({
+        title: 'Delete Question?',
+        text: 'Are you sure you want to delete this question?',
+        confirmButtonText: 'Yes, Delete',
+        confirmButtonColor: '#dc2626',
+    });
+    if (confirmed) {
         router.delete(route('questions.destroy', id), { preserveScroll: true });
     }
 };

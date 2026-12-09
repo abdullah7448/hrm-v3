@@ -233,6 +233,7 @@
 import { ref, computed } from 'vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { router } from '@inertiajs/vue3';
+import { swalConfirm } from '@/utils/swal';
 
 const props = defineProps({
     candidates: { type: Array, default: () => [] },
@@ -344,8 +345,15 @@ const getAnswersByCategory = (category) => {
     });
 }
 
-const approveCandidate = () => {
-    if (confirm(`Are you sure you want to approve ${selectedCandidate.value.name} as an Employee?`)) {
+const approveCandidate = async () => {
+    const confirmed = await swalConfirm({
+        title: 'Approve Candidate?',
+        text: `Are you sure you want to approve ${selectedCandidate.value.name} as an Employee?`,
+        confirmButtonText: 'Yes, Approve',
+        confirmButtonColor: '#059669',
+        icon: 'question',
+    });
+    if (confirmed) {
         router.post(route('applications.approve', selectedCandidate.value.id), {}, {
             onSuccess: () => {
                 closeModal();
@@ -355,8 +363,14 @@ const approveCandidate = () => {
 };
 
 // Function to update candidate status (e.g., Call for Interview, Rejected)
-const updateStatus = (id, newStatus) => {
-    if (confirm(`Are you sure you want to mark this candidate as "${newStatus}"?`)) {
+const updateStatus = async (id, newStatus) => {
+    const confirmed = await swalConfirm({
+        title: 'Update Candidate Status?',
+        text: `Are you sure you want to mark this candidate as "${newStatus}"?`,
+        confirmButtonText: 'Yes, Update',
+        confirmButtonColor: '#2563eb',
+    });
+    if (confirmed) {
         router.post(route('applications.update_status', id), { status: newStatus }, {
             preserveScroll: true,
             onSuccess: () => {

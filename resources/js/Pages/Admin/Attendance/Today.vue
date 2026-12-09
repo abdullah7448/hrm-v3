@@ -168,6 +168,7 @@
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { usePage, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import { swalConfirm, swalSuccess, swalError, swalWarning } from '@/utils/swal';
 
 const page = usePage();
 const attendanceList = computed(() => page.props.attendanceList || []);
@@ -192,11 +193,11 @@ const syncAttendance = () => {
     router.post('/attendance/sync-tipsoi', {}, {
         preserveScroll: true,
         onSuccess: () => {
-            alert('Tipsoi machine attendance synced successfully!');
+            swalSuccess('Tipsoi machine attendance synced successfully!');
         },
         onError: (errors) => {
             console.error(errors);
-            alert('Failed to sync attendance. Please check server logs.');
+            swalError('Failed to sync attendance. Please check server logs.');
         },
         onFinish: () => {
             isSyncing.value = false;
@@ -205,16 +206,22 @@ const syncAttendance = () => {
 };
 
 // Approve Late Logic
-const approveLate = (attendanceId) => {
+const approveLate = async (attendanceId) => {
     if (!attendanceId) {
-        alert('Attendance record not found.');
+        swalWarning('Attendance record not found.');
         return;
     }
     
-    if (confirm('Are you sure you want to approve this late arrival? This will waive the fine.')) {
+    const confirmed = await swalConfirm({
+        title: 'Approve Late Arrival?',
+        text: 'Are you sure you want to approve this late arrival? This will waive the fine.',
+        confirmButtonText: 'Yes, Approve',
+        confirmButtonColor: '#059669',
+    });
+    if (confirmed) {
         router.post(route('attendance.approve-late', attendanceId), {}, {
             preserveScroll: true,
-            onSuccess: () => alert('Late arrival approved successfully!')
+            onSuccess: () => swalSuccess('Late arrival approved successfully!')
         });
     }
 };

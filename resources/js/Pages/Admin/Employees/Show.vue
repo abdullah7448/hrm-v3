@@ -884,6 +884,7 @@
 import { ref, computed, watch } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import { swalConfirm, swalSuccess, swalError, swalWarning } from '@/utils/swal';
 
 const props = defineProps({
     employee: Object,
@@ -936,7 +937,7 @@ const handleIqFileChange = (e) => {
 
 const submitIqPdf = () => {
     if (!iqPdfForm.iq_pdf) {
-        alert('Please select a PDF file first.');
+        swalWarning('Please select a PDF file first.');
         return;
     }
 
@@ -945,11 +946,11 @@ const submitIqPdf = () => {
         forceFormData: true,
         onSuccess: () => {
             iqPdfForm.reset();
-            alert('IQ Test Result PDF uploaded successfully!');
+            swalSuccess('IQ Test Result PDF uploaded successfully!');
         },
         onError: (errors) => {
             console.error(errors);
-            alert('Failed to upload PDF. Make sure it is a valid PDF under 5MB.');
+            swalError('Failed to upload PDF. Make sure it is a valid PDF under 5MB.');
         }
     });
 };
@@ -966,12 +967,12 @@ const updateEmployeeProfile = () => {
     profileForm.put(`/employees/${props.employee.id}`, {
         preserveScroll: true,
         onSuccess: () => {
-            alert('Employee Profile, Salary & Shift Updated Successfully!');
+            swalSuccess('Employee Profile, Salary & Shift Updated Successfully!');
             recalculateFromRules();
         },
         onError: (errors) => {
             console.error(errors);
-            alert('Failed to update. Please check the fields.');
+            swalError('Failed to update. Please check the fields.');
         }
     });
 };
@@ -987,8 +988,15 @@ const tabs = [
 ];
 
 // 3. Terminate Logic
-const confirmTerminate = () => {
-    if (confirm(`Are you absolutely sure you want to terminate ${props.employee.name}? \n\nThis action cannot be undone.`)) {
+const confirmTerminate = async () => {
+    const confirmed = await swalConfirm({
+        title: 'Delete Permanently?',
+        text: `Are you absolutely sure you want to terminate ${props.employee.name}? This action cannot be undone.`,
+        confirmButtonText: 'Yes, Delete',
+        confirmButtonColor: '#dc2626',
+        icon: 'error',
+    });
+    if (confirmed) {
         router.delete(`/employees/${props.employee.id}/terminate`);
     }
 };
@@ -1090,12 +1098,12 @@ const savePayrollData = (showAlert = true) => {
         preserveScroll: true,
         onSuccess: () => {
             if (showAlert !== false) {
-                alert(`Payslip for ${selectedMonthYear.value} saved & updated successfully!`);
+                swalSuccess(`Payslip for ${selectedMonthYear.value} saved & updated successfully!`);
             }
         },
         onError: (errors) => {
             console.error('Payroll Save Errors:', errors);
-            alert('Failed to save payslip. Console check korun.');
+            swalError('Failed to save payslip. Please check the fields.');
         }
     });
 };
@@ -1110,7 +1118,7 @@ const newUpsale = ref({
 const addUpsaleEntry = () => {
     const amount = Number(newUpsale.value.amount);
     if (!amount || amount <= 0) {
-        alert('Please enter a valid Up Sale bonus amount.');
+        swalWarning('Please enter a valid Up Sale bonus amount.');
         return;
     }
     payrollForm.upsale_logs.push({
@@ -1141,7 +1149,7 @@ const newFine = ref({
 const addFineEntry = () => {
     const amount = Number(newFine.value.amount);
     if (!amount || amount <= 0) {
-        alert('Please enter a valid fine amount.');
+        swalWarning('Please enter a valid fine amount.');
         return;
     }
     payrollForm.fine_logs.push({
@@ -1172,7 +1180,7 @@ const newAdvance = ref({
 const addAdvanceEntry = () => {
     const amount = Number(newAdvance.value.amount);
     if (!amount || amount <= 0) {
-        alert('Please enter a valid advance amount.');
+        swalWarning('Please enter a valid advance amount.');
         return;
     }
     payrollForm.advance_logs.push({

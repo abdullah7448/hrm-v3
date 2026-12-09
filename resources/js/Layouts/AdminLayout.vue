@@ -254,12 +254,6 @@
             </header>
             
             <div class="p-6 lg:p-8">
-                <div v-if="$page.props.flash?.success" class="mb-4 p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold flex items-center justify-between">
-                    <span>{{ $page.props.flash.success }}</span>
-                </div>
-                <div v-if="$page.props.flash?.error" class="mb-4 p-4 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm font-semibold flex items-center justify-between">
-                    <span>{{ $page.props.flash.error }}</span>
-                </div>
                 <slot />
             </div>
         </main>
@@ -269,12 +263,25 @@
 
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
+import { swalSuccess, swalError } from '@/utils/swal';
 
 const page = usePage();
 const sidebarOpen = ref(false); // Mobile sidebar toggle state
 const isEmployeesRoute = computed(() => route().current('employees.*'));
 const employeesMenuOpen = ref(route().current('employees.*'));
+
+watch(
+    () => page.props.flash,
+    (flash) => {
+        if (flash?.success) {
+            swalSuccess(flash.success);
+        } else if (flash?.error) {
+            swalError(flash.error);
+        }
+    },
+    { immediate: true }
+);
 
 const hasRole = (roleName) => {
     const roles = page.props.auth?.user?.roles;

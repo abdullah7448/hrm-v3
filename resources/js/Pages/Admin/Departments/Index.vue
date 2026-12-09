@@ -131,6 +131,7 @@
 import { ref } from 'vue';
 import { useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import { swalConfirm } from '@/utils/swal';
 
 const props = defineProps({
     departments: Array
@@ -165,8 +166,14 @@ const editDept = (dept) => {
     form.parent_id = dept.parent_id;
 };
 
-const deleteDept = (id) => {
-    if (confirm('Are you sure you want to delete this department? If it is a Main Department, all its Sub-departments will also be deleted!')) {
+const deleteDept = async (id) => {
+    const confirmed = await swalConfirm({
+        title: 'Delete Department?',
+        text: 'Are you sure you want to delete this department? If it is a Main Department, all its Sub-departments will also be deleted!',
+        confirmButtonText: 'Yes, Delete',
+        confirmButtonColor: '#dc2626',
+    });
+    if (confirmed) {
         router.delete(route('departments.destroy', id), {
             preserveScroll: true
         });
