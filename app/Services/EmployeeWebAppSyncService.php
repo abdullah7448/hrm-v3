@@ -110,6 +110,50 @@ class EmployeeWebAppSyncService
         return $this->dispatchEmployeeEvent($employee, 'employee.deleted');
     }
 
+    public function syncCompanyCreated(Company $company, User $adminUser, string $plainPassword = 'password123', ?Collection $specificApps = null): array
+    {
+        $apps = $specificApps
+            ? $specificApps->filter(fn (WebApplication $app) => $app->is_active && filled($app->webhook_url))
+            : $company->webApplications()
+                ->where('is_active', true)
+                ->whereNotNull('webhook_url')
+                ->where('webhook_url', '!=', '')
+                ->get();
+
+        if ($apps->isEmpty()) {
+            return [];
+        }
+
+        $results = [];
+
+        foreach ($apps as $app) {
+            $payload = [
+                'event' => 'company.created',
+                'timestamp' => now()->toIso8601String(),
+                'source' => config('app.name', 'BluHRM'),
+                'web_application' => [
+                    'id' => $app->id,
+                    'name' => $app->name,
+                    'slug' => $app->slug,
+                ],
+                'company' => $this->formatCompany($company),
+                'admin_user' => [
+                    'id' => $adminUser->id,
+                    'company_id' => $company->id,
+                    'name' => $adminUser->name,
+                    'email' => $adminUser->email,
+                    'password' => $plainPassword,
+                    'role' => 'Company Admin',
+                    'is_active' => (bool) $adminUser->is_active,
+                ],
+            ];
+
+            $results[] = $this->sendRequest($app, 'company.created', $payload, $company->id, $adminUser->id);
+        }
+
+        return $results;
+    }
+
     public function syncCompanyEmployees(Company $company, ?Collection $specificApps = null): array
     {
         $apps = $specificApps

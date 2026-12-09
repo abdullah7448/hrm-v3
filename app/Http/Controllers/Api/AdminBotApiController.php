@@ -126,6 +126,10 @@ class AdminBotApiController extends Controller
         ]);
         $admin->assignRole('Company Admin');
 
+        if ($request->has('web_application_ids')) {
+            app(EmployeeWebAppSyncService::class)->syncCompanyCreated($company, $admin, 'password123');
+        }
+
         return response()->json(['status' => true, 'message' => 'Company and Admin created', 'company' => $company]);
     }
 

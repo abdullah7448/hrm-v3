@@ -120,7 +120,12 @@ class WebApplicationSyncTest extends TestCase
                 && ($request['employee']['email'] ?? null) === 'alice@alpha.test';
         });
 
-        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'erp.example.test'));
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'erp.example.test')
+            && ($request['event'] ?? null) === 'employee.created');
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://crm.example.test/api/employees/sync'
+            && ($request['event'] ?? null) === 'company.created'
+            && ($request['admin_user']['email'] ?? null) === 'alpha@corp.test');
 
         // 4. Edit Employee under Alpha Corp -> ONLY CRM receives employee.updated
         $this->actingAs($this->superAdmin)

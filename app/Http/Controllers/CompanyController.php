@@ -71,6 +71,11 @@ class CompanyController extends Controller
         // ৩. ইউজারকে রোল অ্যাসাইন করা
         $user->assignRole('Company Admin');
 
+        // ৪. টিক দেওয়া Web Application-গুলোতে কোম্পানি ও Admin লগইন Sync করা
+        if (! empty($webAppIds)) {
+            app(EmployeeWebAppSyncService::class)->syncCompanyCreated($company, $user, 'password123');
+        }
+
         return redirect()->route('companies.index')->with('success', 'Company and Admin user created successfully!');
     }
 
