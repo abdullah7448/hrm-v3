@@ -163,6 +163,8 @@ class AdminBotApiController extends Controller
             }
         }
 
+        app(EmployeeWebAppSyncService::class)->syncCompanyUpdated($company->fresh());
+
         return response()->json(['status' => true, 'message' => 'Company updated', 'company' => $company->load('webApplications:id,name,is_active')]);
     }
 

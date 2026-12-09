@@ -154,6 +154,39 @@ class EmployeeWebAppSyncService
         return $results;
     }
 
+    public function syncCompanyUpdated(Company $company): array
+    {
+        $apps = $company->webApplications()
+            ->where('is_active', true)
+            ->whereNotNull('webhook_url')
+            ->where('webhook_url', '!=', '')
+            ->get();
+
+        if ($apps->isEmpty()) {
+            return [];
+        }
+
+        $results = [];
+
+        foreach ($apps as $app) {
+            $payload = [
+                'event' => 'company.updated',
+                'timestamp' => now()->toIso8601String(),
+                'source' => config('app.name', 'BluHRM'),
+                'web_application' => [
+                    'id' => $app->id,
+                    'name' => $app->name,
+                    'slug' => $app->slug,
+                ],
+                'company' => $this->formatCompany($company),
+            ];
+
+            $results[] = $this->sendRequest($app, 'company.updated', $payload, $company->id, null);
+        }
+
+        return $results;
+    }
+
     public function syncCompanyDeleted(Company $company): array
     {
         $apps = $company->webApplications()

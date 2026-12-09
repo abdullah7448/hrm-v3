@@ -131,6 +131,8 @@ class CompanyController extends Controller
             app(EmployeeWebAppSyncService::class)->syncCompanyEmployees($company, $newlyAddedApps);
         }
 
+        app(EmployeeWebAppSyncService::class)->syncCompanyUpdated($company->fresh());
+
         return redirect()->route('companies.index')->with('success', 'Company updated successfully!');
     }
 
