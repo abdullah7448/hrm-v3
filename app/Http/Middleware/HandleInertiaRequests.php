@@ -55,6 +55,10 @@ public function share(Request $request): array
                 'name' => $request->user()->name,
                 'email' => $request->user()->email,
                 'company_id' => $request->user()->company_id,
+                'photo' => $request->user()->photo ? '/storage/' . ltrim($request->user()->photo, '/') : null,
+                'designation' => $request->user()->designation,
+                'department' => $request->user()->department,
+                'emp_id' => $request->user()->emp_id,
                 // 🟢 এই লাইনটি যুক্ত করতে হবে
                 'shift_type' => $request->user()->shift_type, 
                 'roles' => $request->user()->getRoleNames(), 

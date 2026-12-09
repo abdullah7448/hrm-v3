@@ -232,8 +232,14 @@
           <!-- User Profile & Logout -->
             <div class="p-5 border-t border-gray-800 bg-gray-950">
                 <div class="flex items-center mb-4">
-                    <div class="h-10 w-10 rounded-full bg-blue-600 flex items-center justify-center font-bold text-white uppercase shadow-lg">
-                        {{ $page.props.auth?.user?.name?.charAt(0) || 'U' }}
+                    <div class="h-10 w-10 rounded-full bg-blue-600 flex items-center justify-center font-bold text-white uppercase shadow-lg overflow-hidden shrink-0 ring-2 ring-blue-500/40">
+                        <img
+                            v-if="$page.props.auth?.user?.photo"
+                            :src="$page.props.auth.user.photo"
+                            :alt="$page.props.auth?.user?.name || 'User'"
+                            class="w-full h-full object-cover"
+                        />
+                        <span v-else>{{ $page.props.auth?.user?.name?.charAt(0) || 'U' }}</span>
                     </div>
                     <div class="ml-3 overflow-hidden">
                         <p class="text-sm font-medium text-white truncate">{{ $page.props.auth?.user?.name || 'Guest User' }}</p>

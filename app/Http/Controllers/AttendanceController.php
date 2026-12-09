@@ -140,6 +140,8 @@ class AttendanceController extends Controller
             'absent' => 0,
             'leave' => 0,
             'total_days' => 0,
+            'total_working_minutes' => 0,
+            'attendance_rate' => 0,
         ];
 
         for ($date = $startOfMonth->copy(); $date->lte($endDateToCalc); $date->addDay()) {
@@ -152,12 +154,23 @@ class AttendanceController extends Controller
                 if ($att->status === 'present') $summary['present']++;
                 elseif ($att->status === 'late') $summary['late']++;
 
+                $workingMinutes = $att->working_minutes;
+                if ($workingMinutes === null && $att->check_in && $att->check_out) {
+                    $workingMinutes = Carbon::parse($dateString . ' ' . $att->check_in)
+                        ->diffInMinutes(Carbon::parse($dateString . ' ' . $att->check_out));
+                }
+                if ($workingMinutes) {
+                    $summary['total_working_minutes'] += (int) $workingMinutes;
+                }
+
                 $completeAttendanceList[] = [
                     'id' => $att->id,
                     'date' => $dateString,
                     'check_in' => $att->check_in,
                     'check_out' => $att->check_out,
+                    'working_minutes' => $workingMinutes ? (int) $workingMinutes : null,
                     'status' => $att->status,
+                    'leave_type' => null,
                     'late_reason' => $att->late_reason,             // 🟢 লেটের কারণ পাস করা হলো
                     'is_late_approved' => $att->is_late_approved,   // 🟢 অ্যাডমিনের অ্যাপ্রুভাল স্ট্যাটাস পাস করা হলো
                 ];
@@ -169,7 +182,9 @@ class AttendanceController extends Controller
                     'date' => $dateString,
                     'check_in' => null,
                     'check_out' => null,
+                    'working_minutes' => null,
                     'status' => 'leave',
+                    'leave_type' => $leaveDates[$dateString],
                     'late_reason' => null,
                     'is_late_approved' => false,
                 ];
@@ -181,12 +196,18 @@ class AttendanceController extends Controller
                     'date' => $dateString,
                     'check_in' => null,
                     'check_out' => null,
+                    'working_minutes' => null,
                     'status' => 'absent',
+                    'leave_type' => null,
                     'late_reason' => null,
                     'is_late_approved' => false,
                 ];
             }
         }
+
+        $summary['attendance_rate'] = $summary['total_days'] > 0
+            ? (int) round((($summary['present'] + $summary['late']) / $summary['total_days']) * 100)
+            : 0;
 
         // ডিসেন্ডিং অর্ডারে সাজানো (নতুন তারিখ উপরে)
         $completeAttendanceList = collect($completeAttendanceList)->sortByDesc('date')->values();

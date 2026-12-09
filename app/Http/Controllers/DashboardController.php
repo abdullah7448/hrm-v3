@@ -7,6 +7,7 @@ use Inertia\Inertia;
 use App\Models\Attendance;
 use App\Models\User;
 use App\Models\Leave;
+use App\Models\Payroll;
 use App\Models\Candidate;
 use App\Models\Company;
 use App\Models\WebApplication;
@@ -25,6 +26,7 @@ class DashboardController extends Controller
         $monthlyAttendances = [];
         $monthlySummary = null;
         $adminStats = null;
+        $employeeDashboard = null;
 
         // ==========================================
         // 1. Admin & Super Admin Dashboard Logic (Priority First)
@@ -179,13 +181,128 @@ class DashboardController extends Controller
             $completeAttendanceList = collect($completeAttendanceList)->sortByDesc('date')->values();
             $monthlyAttendances = $completeAttendanceList;
 
+            $totalTrackedDays = $presentCount + $lateCount + $absentCount + $leaveCount;
+            $attendanceRate = $totalTrackedDays > 0
+                ? (int) round((($presentCount + $lateCount) / $totalTrackedDays) * 100)
+                : 0;
+            $unapprovedLateCount = $completeAttendanceList
+                ->filter(fn ($att) => $att['status'] === 'late' && ! $att['is_late_approved'])
+                ->count();
+
             $monthlySummary = [
                 'month_name' => $parsedDate->format('F Y'),
                 'present' => $presentCount,
                 'late' => $lateCount,
                 'absent' => $absentCount,
                 'leave' => $leaveCount,
-                'total_days' => $presentCount + $lateCount + $absentCount + $leaveCount,
+                'total_days' => $totalTrackedDays,
+                'attendance_rate' => $attendanceRate,
+                'unapproved_late' => $unapprovedLateCount,
+            ];
+
+            // Real Leave Summary (Current Year + Recent Requests)
+            $allUserLeaves = Leave::where('user_id', $user->id)->latest()->get();
+            $approvedLeavesYear = $allUserLeaves->filter(function ($l) use ($currentYear) {
+                return $l->status === 'approved' && (
+                    Carbon::parse($l->start_date)->year === $currentYear
+                    || Carbon::parse($l->end_date)->year === $currentYear
+                );
+            });
+
+            $approvedDaysThisYear = 0;
+            $leaveByType = [];
+            foreach ($approvedLeavesYear as $l) {
+                $days = Carbon::parse($l->start_date)->diffInDays(Carbon::parse($l->end_date)) + 1;
+                $approvedDaysThisYear += $days;
+                $typeKey = $l->leave_type ?: 'General Leave';
+                $leaveByType[$typeKey] = ($leaveByType[$typeKey] ?? 0) + $days;
+            }
+
+            $recentLeaves = $allUserLeaves->take(5)->map(function ($l) {
+                $days = Carbon::parse($l->start_date)->diffInDays(Carbon::parse($l->end_date)) + 1;
+                return [
+                    'id' => $l->id,
+                    'leave_type' => $l->leave_type,
+                    'start_date' => $l->start_date,
+                    'end_date' => $l->end_date,
+                    'days' => $days,
+                    'reason' => $l->reason,
+                    'status' => $l->status,
+                ];
+            })->values();
+
+            // Real Payroll Summary (Current Month + Latest Saved Payslip)
+            $currentMonthKey = $parsedDate->format('Y-m');
+            $currentPayroll = Payroll::where('user_id', $user->id)
+                ->where('month_year', $currentMonthKey)
+                ->first();
+            $latestPayroll = $currentPayroll ?: Payroll::where('user_id', $user->id)
+                ->orderByDesc('month_year')
+                ->first();
+
+            $basicSalary = (float) ($user->basic_salary ?? 0);
+            $dayCount = 30;
+            $perDaySalary = $basicSalary > 0 ? ($basicSalary / $dayCount) : 0;
+            $allowedLeave = 4;
+            $countedLeaves = min($leaveCount, $allowedLeave);
+            $extraUnapprovedLeaves = max(0, $leaveCount - $allowedLeave);
+            $activeDays = $presentCount + $lateCount + $countedLeaves;
+            $unusedLeaveDays = max(0, $allowedLeave - $leaveCount);
+            $overtimeAmount = ($activeDays >= 15) ? floor($unusedLeaveDays * $perDaySalary) : 0;
+            $autoBonus = ($activeDays >= 26) ? 2000 : round((2000 / $dayCount) * $activeDays);
+            $latePenaltyDays = $unapprovedLateCount > 3 ? ceil(($unapprovedLateCount - 3) / 3) : 0;
+            $autoFine = round(($latePenaltyDays + $extraUnapprovedLeaves) * $perDaySalary);
+            $receivedBasic = floor($activeDays * $perDaySalary);
+            $estimatedNet = max(0, round(($receivedBasic + $autoBonus + $overtimeAmount) - $autoFine));
+
+            $company = $user->company_id ? Company::find($user->company_id) : null;
+
+            $employeeDashboard = [
+                'profile' => [
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $user->phone,
+                    'emp_id' => $user->emp_id,
+                    'designation' => $user->designation ?: 'Employee',
+                    'department' => $user->department ?: 'General',
+                    'shift_type' => $user->shift_type ?: 'morning',
+                    'joining_date' => $user->joining_date,
+                    'company_name' => $company?->name,
+                    'photo_url' => $user->photo ? '/storage/' . ltrim($user->photo, '/') : null,
+                    'employment_status' => $user->employment_status ?: 'active',
+                ],
+                'documents' => [
+                    ['label' => 'Profile Photo', 'url' => $user->photo ? '/storage/' . ltrim($user->photo, '/') : null],
+                    ['label' => 'Resume / CV', 'url' => $user->resume_path ? '/storage/' . ltrim($user->resume_path, '/') : null],
+                    ['label' => 'National ID (NID)', 'url' => $user->nid_path ? '/storage/' . ltrim($user->nid_path, '/') : null],
+                    ['label' => 'Certificate', 'url' => $user->certificate_path ? '/storage/' . ltrim($user->certificate_path, '/') : null],
+                    ['label' => 'Deed Paper', 'url' => $user->deed_paper_path ? '/storage/' . ltrim($user->deed_paper_path, '/') : null],
+                    ['label' => 'IQ Assessment', 'url' => $user->iq_pdf_path ? '/storage/' . ltrim($user->iq_pdf_path, '/') : null],
+                ],
+                'leaves' => [
+                    'approved_count' => $allUserLeaves->where('status', 'approved')->count(),
+                    'pending_count' => $allUserLeaves->where('status', 'pending')->count(),
+                    'rejected_count' => $allUserLeaves->where('status', 'rejected')->count(),
+                    'approved_days_this_year' => $approvedDaysThisYear,
+                    'by_type' => $leaveByType,
+                    'recent' => $recentLeaves,
+                ],
+                'payroll' => [
+                    'basic_salary' => round($basicSalary),
+                    'current_month_label' => $parsedDate->format('F Y'),
+                    'is_current_saved' => (bool) $currentPayroll,
+                    'current_net' => $currentPayroll ? round((float) $currentPayroll->net_salary) : $estimatedNet,
+                    'current_bonus' => $currentPayroll ? round((float) $currentPayroll->attendance_bonus) : $autoBonus,
+                    'current_overtime' => $currentPayroll ? round((float) $currentPayroll->overtime) : $overtimeAmount,
+                    'current_fine' => $currentPayroll ? round((float) $currentPayroll->absent_fine + (float) $currentPayroll->normal_fine) : $autoFine,
+                    'active_days' => $currentPayroll ? (int) $currentPayroll->active_days : $activeDays,
+                    'latest_saved' => $latestPayroll ? [
+                        'month_year' => $latestPayroll->month_year,
+                        'net_salary' => round((float) $latestPayroll->net_salary),
+                        'payment_address' => $latestPayroll->payment_address ?: 'Cash',
+                        'updated_at' => $latestPayroll->updated_at?->format('d M Y'),
+                    ] : null,
+                ],
             ];
         }
 
@@ -193,6 +310,7 @@ class DashboardController extends Controller
             'todayAttendance' => $todayAttendance,
             'monthlyAttendances' => $monthlyAttendances,
             'monthlySummary' => $monthlySummary,
+            'employeeDashboard' => $employeeDashboard,
             'adminStats' => $adminStats,
             'active_company_id' => session('active_company_id'), 
             'flash_token' => session('new_api_token'), 

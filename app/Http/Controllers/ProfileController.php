@@ -21,9 +21,35 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
+        $user = $request->user();
+        $company = $user->company_id ? \App\Models\Company::find($user->company_id) : null;
+
         return Inertia::render('Profile/Edit', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+            'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
+            'profileDetails' => [
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'emp_id' => $user->emp_id,
+                'designation' => $user->designation,
+                'department' => $user->department,
+                'shift_type' => $user->shift_type,
+                'joining_date' => $user->joining_date,
+                'employment_status' => $user->employment_status ?: 'active',
+                'is_active' => (bool) $user->is_active,
+                'company_name' => $company?->name,
+                'photo_url' => $user->photo ? '/storage/' . ltrim($user->photo, '/') : null,
+                'roles' => $user->getRoleNames(),
+                'documents' => [
+                    ['label' => 'Profile Photo', 'url' => $user->photo ? '/storage/' . ltrim($user->photo, '/') : null],
+                    ['label' => 'Resume / CV', 'url' => $user->resume_path ? '/storage/' . ltrim($user->resume_path, '/') : null],
+                    ['label' => 'National ID (NID)', 'url' => $user->nid_path ? '/storage/' . ltrim($user->nid_path, '/') : null],
+                    ['label' => 'Certificate', 'url' => $user->certificate_path ? '/storage/' . ltrim($user->certificate_path, '/') : null],
+                    ['label' => 'Deed Paper', 'url' => $user->deed_paper_path ? '/storage/' . ltrim($user->deed_paper_path, '/') : null],
+                    ['label' => 'IQ Assessment', 'url' => $user->iq_pdf_path ? '/storage/' . ltrim($user->iq_pdf_path, '/') : null],
+                ],
+            ],
         ]);
     }
 
