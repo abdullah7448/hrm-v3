@@ -172,6 +172,7 @@ class AdminBotApiController extends Controller
         if (!$request->user()->hasRole('Super Admin')) return response()->json(['status' => false, 'message' => 'Unauthorized'], 403);
 
         $company = Company::findOrFail($id);
+        app(EmployeeWebAppSyncService::class)->syncCompanyDeleted($company);
         User::where('company_id', $company->id)->delete();
         $company->delete();
 

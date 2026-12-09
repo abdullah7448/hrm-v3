@@ -160,6 +160,8 @@ class CompanyController extends Controller
     // কোম্পানি ডিলিট করবে
     public function destroy(Company $company)
     {
+        app(EmployeeWebAppSyncService::class)->syncCompanyDeleted($company);
+
         // ঐ কোম্পানির আন্ডারে থাকা ইউজারদেরও ডিলিট বা ইনঅ্যাক্টিভ করা উচিত (আপাতত শুধু কোম্পানি ডিলিট করছি)
         \App\Models\User::where('company_id', $company->id)->delete();
         $company->delete();
