@@ -12,6 +12,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Trust reverse proxies (ngrok, Cloudflare, Nginx) so HTTPS & host headers are detected accurately
+        $middleware->trustProxies(at: '*');
         
         // 🟢 Inertia Middleware (Eta add kora holo jate Vue te data pass hoy)
         $middleware->web(append: [
