@@ -88,16 +88,21 @@
                 </div>
 
                 <!-- Tipsoi Device Information -->
-                <div class="col-span-1 md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 border-t pt-4">
-                    <h3 class="col-span-1 md:col-span-2 text-md font-bold text-gray-700">Attendance Device Details (Optional)</h3>
+                <div class="col-span-1 md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 border-t pt-4">
+                    <h3 class="col-span-1 md:col-span-3 text-md font-bold text-gray-700">Attendance Device & Telegram Details (Optional)</h3>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Tipsoi Identifier / 3rd Party ID</label>
+                        <label class="block text-sm font-medium text-gray-700">Tipsoi Identifier / Biometric Enroll ID</label>
                         <input type="text" v-model="form.tipsoi_identifier" placeholder="Auto-generated if empty" class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-blue-500 focus:border-blue-500" />
                         <div v-if="form.errors.tipsoi_identifier" class="text-red-500 text-xs mt-1">{{ form.errors.tipsoi_identifier }}</div>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700">RFID Card Number</label>
                         <input type="text" v-model="form.rfid" class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-blue-500 focus:border-blue-500" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Telegram Username / ID</label>
+                        <input type="text" v-model="form.telegram_id" placeholder="e.g. @username or 123456789" class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-blue-500 focus:border-blue-500" />
+                        <div v-if="form.errors.telegram_id" class="text-red-500 text-xs mt-1">{{ form.errors.telegram_id }}</div>
                     </div>
                 </div>
 
@@ -168,6 +173,7 @@ const form = useForm({
     deed_paper: null,    // 🟢 Added to form state
     tipsoi_identifier: '',
     rfid: '',
+    telegram_id: '',
 });
 
 const submit = () => {

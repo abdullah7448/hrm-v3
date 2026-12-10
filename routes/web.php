@@ -118,6 +118,13 @@ Route::middleware(['auth', 'verified', 'role:Company Admin|Super Admin'])->group
     Route::post('/attendance/{id}/approve-late', [AttendanceController::class, 'approveLate'])->name('attendance.approve-late');
     Route::patch('/leaves/{id}/status', [LeaveController::class, 'updateStatus'])->name('leaves.update-status');
 
+    // Task Assignment, Review & Employee Performance Scores
+    Route::get('/tasks', [\App\Http\Controllers\TaskController::class, 'adminIndex'])->name('tasks.index');
+    Route::post('/tasks', [\App\Http\Controllers\TaskController::class, 'assign'])->name('tasks.store');
+    Route::post('/tasks/{task}/review', [\App\Http\Controllers\TaskController::class, 'review'])->name('tasks.review');
+    Route::delete('/tasks/{task}', [\App\Http\Controllers\TaskController::class, 'destroy'])->name('tasks.destroy');
+    Route::get('/performance', [\App\Http\Controllers\TaskController::class, 'performance'])->name('performance.index');
+
     // Biometric Attendance Devices, Mapping & Live Logs
     Route::prefix('biometric')->name('biometric.')->group(function () {
         Route::get('/', [BiometricController::class, 'index'])->name('index');
@@ -131,6 +138,9 @@ Route::middleware(['auth', 'verified', 'role:Company Admin|Super Admin'])->group
         Route::post('/logs/{log}/reprocess', [BiometricController::class, 'reprocessLog'])->name('logs.reprocess');
         Route::delete('/logs/{log}', [BiometricController::class, 'destroyLog'])->name('logs.destroy');
         Route::delete('/logs', [BiometricController::class, 'clearLogs'])->name('logs.clear');
+        Route::post('/telegram/settings', [BiometricController::class, 'updateTelegramSettings'])->name('telegram.settings');
+        Route::post('/telegram/detect-chats', [BiometricController::class, 'detectTelegramChats'])->name('telegram.detect-chats');
+        Route::post('/telegram/test', [BiometricController::class, 'testTelegram'])->name('telegram.test');
     });
  
     // API Token Management Routes (ড্যাশবোর্ড থেকে টোকেন বানানো ও ডিলিট করার জন্য)
@@ -154,6 +164,13 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/attendance/check-out', [AttendanceController::class, 'checkOut'])->name('attendance.check-out');
     Route::post('/attendance/{id}/update-reason', [AttendanceController::class, 'updateLateReason'])->name('attendance.update-reason');
     Route::get('/my-attendance', [AttendanceController::class, 'myAttendance'])->name('my-attendance');
+
+    // My Tasks, Work Updates & Monthly Score (own account only)
+    Route::get('/my-tasks', [\App\Http\Controllers\TaskController::class, 'myTasks'])->name('my-tasks');
+    Route::post('/my-tasks', [\App\Http\Controllers\TaskController::class, 'storeSelfTask'])->name('my-tasks.store');
+    Route::post('/my-tasks/{task}/progress', [\App\Http\Controllers\TaskController::class, 'updateProgress'])->name('my-tasks.progress');
+    Route::post('/my-tasks/{task}/submit', [\App\Http\Controllers\TaskController::class, 'submit'])->name('my-tasks.submit');
+    Route::post('/my-work-updates', [\App\Http\Controllers\TaskController::class, 'storeDailyUpdate'])->name('work-updates.store');
 
     Route::get('/leaves', [LeaveController::class, 'index'])->name('leaves.index'); 
     Route::post('/leaves', [LeaveController::class, 'store'])->name('leaves.store');

@@ -9,6 +9,7 @@ use App\Models\Company;
 use App\Models\User;
 use App\Services\BiometricAttendanceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -166,5 +167,127 @@ class BiometricAttendanceTest extends TestCase
         ], ['X-BIOMETRIC-SECRET' => $secret])
             ->assertOk()
             ->assertJsonPath('summary.unmatched', 1);
+    }
+
+    public function test_telegram_group_auto_post_on_check_in_and_check_out(): void
+    {
+        Http::fake([
+            'https://api.telegram.org/botTEST_BOT_TOKEN/sendMessage' => Http::response([
+                'ok' => true,
+                'result' => ['message_id' => 777],
+            ], 200),
+            'https://api.telegram.org/botTEST_BOT_TOKEN/getUpdates*' => Http::response([
+                'ok' => true,
+                'result' => [[
+                    'message' => [
+                        'chat' => [
+                            'id' => -10099887766,
+                            'title' => 'Attendance Group',
+                            'type' => 'supergroup',
+                        ],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        $company = Company::create(['name' => 'Alpha Tech', 'email' => 'alpha@test.com', 'status' => 'active']);
+        $emp = User::create([
+            'company_id' => $company->id,
+            'name' => 'Karim Ahmed',
+            'email' => 'karim@alpha.test',
+            'emp_id' => 'EMP-201',
+            'tipsoi_identifier' => '871',
+            'shift_type' => 'morning',
+            'password' => bcrypt('password123'),
+            'is_active' => true,
+            'employment_status' => 'active',
+        ]);
+        $emp->assignRole('Employee');
+
+        BiometricDevice::create([
+            'company_id' => $company->id,
+            'name' => 'Hub',
+            'cloud_id' => 'P4060645',
+            'is_active' => true,
+        ]);
+
+        // 1. Save Telegram group settings & detect chats
+        $this->actingAs($this->superAdmin)
+            ->post(route('biometric.telegram.detect-chats'), ['bot_token' => 'TEST_BOT_TOKEN'])
+            ->assertOk()
+            ->assertJsonPath('chats.0.id', '-10099887766');
+
+        $this->actingAs($this->superAdmin)
+            ->post(route('biometric.telegram.settings'), [
+                'enabled' => true,
+                'bot_token' => 'TEST_BOT_TOKEN',
+                'chat_id' => '-10099887766',
+                'group_invite_url' => 'https://t.me/+cUWlS0dmWRJlYjg9',
+            ])->assertRedirect();
+
+        // 2. Map employee telegram_id via Employee Mapping endpoint
+        $this->actingAs($this->superAdmin)
+            ->withSession(['active_company_id' => $company->id])
+            ->post(route('biometric.employees.map', $emp->id), [
+                'tipsoi_identifier' => '871',
+                'rfid' => null,
+                'telegram_id' => '@karim_dev',
+            ])->assertRedirect();
+
+        $this->assertSame('@karim_dev', $emp->fresh()->telegram_id);
+
+        $secret = BiometricAttendanceService::expectedSecret();
+
+        // 3. Morning Check-In punch -> posts In Time with 12h AM/PM + @karim_dev
+        $this->postJson('/api/biometric/punch', [
+            'cmd' => 'sendlog',
+            'cloudid' => 'P4060645',
+            'record' => [[
+                'enrollid' => '871',
+                'time' => '2026-12-10 09:05:00',
+                'mode' => 'FP',
+            ]],
+        ], ['X-BIOMETRIC-SECRET' => $secret])->assertOk();
+
+        // 4. Duplicate punch within 2 minutes -> should NOT send another Telegram message
+        $this->postJson('/api/biometric/punch', [
+            'cmd' => 'sendlog',
+            'cloudid' => 'P4060645',
+            'record' => [[
+                'enrollid' => '871',
+                'time' => '2026-12-10 09:06:00',
+                'mode' => 'FP',
+            ]],
+        ], ['X-BIOMETRIC-SECRET' => $secret])->assertOk();
+
+        // 5. Evening Check-Out punch -> posts Out Time with 12h PM + working duration
+        $this->postJson('/api/biometric/punch', [
+            'cmd' => 'sendlog',
+            'cloudid' => 'P4060645',
+            'record' => [[
+                'enrollid' => '871',
+                'time' => '2026-12-10 18:15:00',
+                'mode' => 'FP',
+            ]],
+        ], ['X-BIOMETRIC-SECRET' => $secret])->assertOk();
+
+        Http::assertSentCount(3); // 1 getUpdates + 1 Check-In + 1 Check-Out (duplicate ignored)
+
+        Http::assertSent(function ($request) {
+            return str_contains($request->url(), '/sendMessage')
+                && $request['chat_id'] === '-10099887766'
+                && str_contains($request['text'], 'In Time')
+                && str_contains($request['text'], '09:05 AM')
+                && str_contains($request['text'], '@karim_dev');
+        });
+
+        Http::assertSent(function ($request) {
+            return str_contains($request->url(), '/sendMessage')
+                && $request['chat_id'] === '-10099887766'
+                && str_contains($request['text'], 'Out Time')
+                && str_contains($request['text'], '06:15 PM')
+                && str_contains($request['text'], '9h 10m')
+                && str_contains($request['text'], '@karim_dev');
+        });
     }
 }

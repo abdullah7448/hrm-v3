@@ -38,6 +38,7 @@ class User extends Authenticatable
         'department',
         'tipsoi_identifier',
         'rfid',
+        'telegram_id',
         'emp_id',             // 🟢 Notun add korlam
         'photo',              // 🟢 Notun add korlam
         'iq_pdf_path',

@@ -266,13 +266,13 @@
                 <div v-if="activeTab === 'mapping'" class="p-6 space-y-4">
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                         <div>
-                            <h3 class="font-bold text-gray-900">Employee Device ID Mapping</h3>
-                            <p class="text-xs text-gray-500">Enter the exact <strong>Enroll ID / User ID</strong> from the fingerprint machine for each employee so punches match automatically.</p>
+                            <h3 class="font-bold text-gray-900">Employee Device & Telegram Mapping</h3>
+                            <p class="text-xs text-gray-500">Enter each employee's machine <strong>Enroll ID</strong> and <strong>Telegram @username / User ID</strong> so biometric punches match and tag them in the Telegram group automatically.</p>
                         </div>
                         <input
                             v-model="employeeSearch"
                             type="text"
-                            placeholder="Search employee..."
+                            placeholder="Search employee or @telegram..."
                             class="w-full sm:w-64 px-3.5 py-2 border-gray-300 rounded-xl text-sm focus:ring-blue-500 focus:border-blue-500"
                         />
                     </div>
@@ -285,6 +285,7 @@
                                     <th class="p-4 font-semibold">EMP ID / Shift</th>
                                     <th class="p-4 font-semibold">Device Enroll ID</th>
                                     <th class="p-4 font-semibold">RFID Card</th>
+                                    <th class="p-4 font-semibold">Telegram ID / @username</th>
                                     <th class="p-4 font-semibold text-right">Save</th>
                                 </tr>
                             </thead>
@@ -313,7 +314,7 @@
                                             v-model="mappingEdits[emp.id].tipsoi_identifier"
                                             type="text"
                                             placeholder="e.g. 1 or 101"
-                                            class="w-36 px-3 py-1.5 border border-gray-300 rounded-lg text-sm font-mono focus:ring-blue-500 focus:border-blue-500"
+                                            class="w-32 px-3 py-1.5 border border-gray-300 rounded-lg text-sm font-mono focus:ring-blue-500 focus:border-blue-500"
                                         />
                                     </td>
                                     <td class="p-4">
@@ -321,21 +322,29 @@
                                             v-model="mappingEdits[emp.id].rfid"
                                             type="text"
                                             placeholder="Optional RFID"
-                                            class="w-36 px-3 py-1.5 border border-gray-300 rounded-lg text-sm font-mono focus:ring-blue-500 focus:border-blue-500"
+                                            class="w-32 px-3 py-1.5 border border-gray-300 rounded-lg text-sm font-mono focus:ring-blue-500 focus:border-blue-500"
+                                        />
+                                    </td>
+                                    <td class="p-4">
+                                        <input
+                                            v-model="mappingEdits[emp.id].telegram_id"
+                                            type="text"
+                                            placeholder="@username or ID"
+                                            class="w-40 px-3 py-1.5 border border-sky-300 rounded-lg text-sm font-mono focus:ring-sky-500 focus:border-sky-500"
                                         />
                                     </td>
                                     <td class="p-4 text-right">
                                         <button
                                             type="button"
                                             @click="saveMapping(emp.id)"
-                                            class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm transition"
+                                            class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm transition whitespace-nowrap"
                                         >
                                             Save ID
                                         </button>
                                     </td>
                                 </tr>
                                 <tr v-if="filteredEmployees.length === 0">
-                                    <td colspan="5" class="p-8 text-center text-gray-400">No employees found.</td>
+                                    <td colspan="6" class="p-8 text-center text-gray-400">No employees found.</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -508,7 +517,162 @@
                 </div>
 
                 <!-- ==========================================
-                     TAB 4: DEVICE SETUP GUIDE
+                     TAB 4: TELEGRAM GROUP AUTO-POST SETTINGS
+                =========================================== -->
+                <div v-if="activeTab === 'telegram'" class="p-6 space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+                        <!-- Left 3 cols: Settings Form -->
+                        <div class="lg:col-span-3 space-y-5">
+                            <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-xl bg-sky-500 text-white flex items-center justify-center shrink-0">
+                                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-extrabold text-sky-950 text-sm">Global Telegram Attendance Group</h3>
+                                        <p class="text-xs text-sky-800">Every employee punch across all companies auto-posts In Time & Out Time here.</p>
+                                    </div>
+                                </div>
+                                <a
+                                    v-if="telegramForm.group_invite_url"
+                                    :href="telegramForm.group_invite_url"
+                                    target="_blank"
+                                    class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-xl shadow-sm transition whitespace-nowrap"
+                                >
+                                    Open Telegram Group ↗
+                                </a>
+                            </div>
+
+                            <form @submit.prevent="saveTelegramSettings" class="bg-white border border-gray-200 rounded-2xl p-5 space-y-4">
+                                <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                                    <div>
+                                        <span class="font-bold text-gray-900 text-sm block">Enable Telegram Auto-Post on Punch</span>
+                                        <span class="text-xs text-gray-500">Automatically post Check-In & Check-Out to Telegram group</span>
+                                    </div>
+                                    <input
+                                        v-model="telegramForm.enabled"
+                                        type="checkbox"
+                                        class="w-5 h-5 rounded border-gray-300 text-sky-600 focus:ring-sky-500"
+                                    />
+                                </label>
+
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Telegram Group Invite Link</label>
+                                    <input
+                                        v-model="telegramForm.group_invite_url"
+                                        type="text"
+                                        placeholder="https://t.me/+cUWlS0dmWRJlYjg9"
+                                        class="w-full rounded-xl border-gray-300 text-sm font-mono focus:ring-sky-500 focus:border-sky-500"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Telegram Bot Token (from @BotFather) *</label>
+                                    <input
+                                        v-model="telegramForm.bot_token"
+                                        type="text"
+                                        placeholder="e.g. 7123456789:AAHxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                                        class="w-full rounded-xl border-gray-300 text-sm font-mono focus:ring-sky-500 focus:border-sky-500"
+                                    />
+                                    <p class="text-[11px] text-gray-400 mt-1">Create a free bot via <strong>@BotFather</strong> in Telegram and paste the HTTP API token here.</p>
+                                </div>
+
+                                <div>
+                                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                        <label class="block text-xs font-bold text-gray-600 uppercase">Telegram Group Chat ID *</label>
+                                        <button
+                                            type="button"
+                                            @click="detectTelegramChats"
+                                            :disabled="detectingChats"
+                                            class="px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition disabled:opacity-50"
+                                        >
+                                            {{ detectingChats ? 'Detecting...' : 'Auto-Detect Group Chat ID' }}
+                                        </button>
+                                    </div>
+                                    <input
+                                        v-model="telegramForm.chat_id"
+                                        type="text"
+                                        placeholder="e.g. -1001234567890"
+                                        class="w-full rounded-xl border-gray-300 text-sm font-mono focus:ring-sky-500 focus:border-sky-500"
+                                    />
+                                    <p v-if="chatDetectMessage" class="text-xs mt-1.5" :class="detectedChats.length ? 'text-emerald-700 font-semibold' : 'text-amber-700'">
+                                        {{ chatDetectMessage }}
+                                    </p>
+
+                                    <div v-if="detectedChats.length" class="mt-2 space-y-1.5">
+                                        <button
+                                            v-for="chat in detectedChats"
+                                            :key="chat.id"
+                                            type="button"
+                                            @click="telegramForm.chat_id = chat.id"
+                                            :class="telegramForm.chat_id === chat.id ? 'bg-emerald-50 border-emerald-400 text-emerald-900' : 'bg-slate-50 border-slate-200 text-gray-800 hover:border-sky-400'"
+                                            class="w-full text-left px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 transition"
+                                        >
+                                            <span>
+                                                <strong class="font-bold">{{ chat.title }}</strong>
+                                                <span class="ml-1.5 px-1.5 py-0.5 rounded bg-white border text-[10px] uppercase text-gray-500">{{ chat.type }}</span>
+                                            </span>
+                                            <code class="font-mono font-bold text-indigo-700">{{ chat.id }}</code>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
+                                    <button
+                                        type="button"
+                                        @click="sendTelegramTest"
+                                        :disabled="testingTelegram"
+                                        class="px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-extrabold transition disabled:opacity-50"
+                                    >
+                                        {{ testingTelegram ? 'Sending Test...' : 'Send Test Message' }}
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        :disabled="telegramForm.processing"
+                                        class="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-extrabold shadow-sm transition disabled:opacity-50"
+                                    >
+                                        {{ telegramForm.processing ? 'Saving...' : 'Save Telegram Settings' }}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- Right 2 cols: Preview & 3-Step Setup -->
+                        <div class="lg:col-span-2 space-y-4">
+                            <div class="bg-slate-900 text-slate-100 rounded-2xl p-5 space-y-3 shadow-md">
+                                <p class="text-[11px] uppercase tracking-wider font-bold text-sky-300">Live Telegram Post Preview</p>
+                                <div class="bg-slate-800/90 border border-slate-700 rounded-xl p-3.5 text-xs space-y-1 font-sans leading-relaxed">
+                                    <div class="font-bold text-emerald-400">🟢 In Time</div>
+                                    <div>👤 <strong>John Doe</strong> (<span class="text-sky-300">@john_doe</span>)</div>
+                                    <div class="text-slate-300">🏢 Your Company Name</div>
+                                    <div>⏰ <strong>In Time:</strong> 09:05 AM</div>
+                                    <div>📌 <strong>Status:</strong> Present</div>
+                                    <div>📅 <strong>Date:</strong> 10 Dec 2026</div>
+                                </div>
+                                <div class="bg-slate-800/90 border border-slate-700 rounded-xl p-3.5 text-xs space-y-1 font-sans leading-relaxed">
+                                    <div class="font-bold text-rose-400">🔴 Out Time</div>
+                                    <div>👤 <strong>John Doe</strong> (<span class="text-sky-300">@john_doe</span>)</div>
+                                    <div class="text-slate-300">🏢 Your Company Name</div>
+                                    <div>⏰ <strong>Out Time:</strong> 06:15 PM</div>
+                                    <div>⏱ <strong>Working:</strong> 9h 10m</div>
+                                    <div>📅 <strong>Date:</strong> 10 Dec 2026</div>
+                                </div>
+                            </div>
+
+                            <div class="bg-blue-50 border border-blue-100 rounded-2xl p-4 text-xs text-blue-950 space-y-2">
+                                <h4 class="font-extrabold text-blue-900 text-sm">3-Step Quick Setup</h4>
+                                <ol class="list-decimal list-inside space-y-1.5 leading-relaxed">
+                                    <li>Open Telegram, message <strong>@BotFather</strong> → send <code class="bg-white px-1 py-0.5 rounded font-mono">/newbot</code> → copy the <strong>Bot Token</strong> and paste it here.</li>
+                                    <li>Add that Bot as a member/admin in your group (<a :href="telegramForm.group_invite_url" target="_blank" class="underline font-bold text-blue-700">Telegram Group</a>) and send <code class="bg-white px-1 py-0.5 rounded font-mono">hi</code> in the group.</li>
+                                    <li>Click <strong>Auto-Detect Group Chat ID</strong> → select your group → click <strong>Save</strong> & <strong>Send Test Message</strong>! Then add each employee's <code class="bg-white px-1 py-0.5 rounded font-mono">@username</code> in the <strong>Employee Mapping</strong> tab.</li>
+                                </ol>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==========================================
+                     TAB 5: DEVICE SETUP GUIDE
                 =========================================== -->
                 <div v-if="activeTab === 'guide'" class="p-6 space-y-5 text-sm">
                     <div class="bg-blue-50 border border-blue-100 rounded-2xl p-5">
@@ -629,6 +793,7 @@ const props = defineProps({
     activeCompanyId: { type: Number, default: null },
     isGlobalMode: { type: Boolean, default: false },
     wsConfig: { type: Object, default: () => ({}) },
+    telegramConfig: { type: Object, default: () => ({}) },
 });
 
 const activeTab = ref('logs');
@@ -699,12 +864,65 @@ const mappedEmployeesCount = computed(() => props.employees.filter((e) => Boolea
 const processedLogsCount = computed(() => liveLogs.value.filter((l) => l.status === 'processed').length);
 const unmatchedLogsCount = computed(() => liveLogs.value.filter((l) => l.status === 'unmatched_user' || l.status === 'unregistered_device').length);
 
+// Telegram Group Auto-Post Form & Auto-Detect
+const telegramForm = useForm({
+    enabled: Boolean(props.telegramConfig?.enabled),
+    bot_token: props.telegramConfig?.bot_token || '',
+    chat_id: props.telegramConfig?.chat_id || '',
+    group_invite_url: props.telegramConfig?.group_invite_url || 'https://t.me/+cUWlS0dmWRJlYjg9',
+});
+
 const tabs = computed(() => [
     { key: 'logs', label: 'Live Punch Logs', badge: liveLogs.value.length },
     { key: 'devices', label: 'Devices', badge: liveDevices.value.length },
     { key: 'mapping', label: 'Employee Mapping', badge: `${mappedEmployeesCount.value}/${props.employees.length}` },
+    { key: 'telegram', label: 'Telegram Group', badge: telegramForm.enabled && telegramForm.chat_id ? 'ON' : 'OFF' },
     { key: 'guide', label: 'Device Setup Guide' },
 ]);
+
+const detectingChats = ref(false);
+const testingTelegram = ref(false);
+const detectedChats = ref([]);
+const chatDetectMessage = ref('');
+
+const saveTelegramSettings = () => {
+    telegramForm.post(route('biometric.telegram.settings'), {
+        preserveScroll: true,
+    });
+};
+
+const detectTelegramChats = async () => {
+    detectingChats.value = true;
+    chatDetectMessage.value = '';
+    detectedChats.value = [];
+    try {
+        const res = await axios.post(route('biometric.telegram.detect-chats'), {
+            bot_token: telegramForm.bot_token,
+        });
+        detectedChats.value = res.data?.chats || [];
+        chatDetectMessage.value = res.data?.message || '';
+        if (detectedChats.value.length === 1 && !telegramForm.chat_id) {
+            telegramForm.chat_id = detectedChats.value[0].id;
+        }
+    } catch (err) {
+        chatDetectMessage.value = err?.response?.data?.message || 'Failed to detect Telegram group chats.';
+    } finally {
+        detectingChats.value = false;
+    }
+};
+
+const sendTelegramTest = () => {
+    testingTelegram.value = true;
+    router.post(route('biometric.telegram.test'), {
+        bot_token: telegramForm.bot_token,
+        chat_id: telegramForm.chat_id,
+    }, {
+        preserveScroll: true,
+        onFinish: () => {
+            testingTelegram.value = false;
+        },
+    });
+};
 
 // Inline mapping reactive state
 const mappingEdits = reactive({});
@@ -714,6 +932,7 @@ const syncMappingState = () => {
             mappingEdits[emp.id] = {
                 tipsoi_identifier: emp.tipsoi_identifier || '',
                 rfid: emp.rfid || '',
+                telegram_id: emp.telegram_id || '',
             };
         }
     }
@@ -728,6 +947,7 @@ const filteredEmployees = computed(() => {
         (e.name || '').toLowerCase().includes(q) ||
         (e.emp_id || '').toLowerCase().includes(q) ||
         (e.tipsoi_identifier || '').toLowerCase().includes(q) ||
+        (e.telegram_id || '').toLowerCase().includes(q) ||
         (e.email || '').toLowerCase().includes(q)
     );
 });

@@ -53,6 +53,11 @@ class AttendanceController extends Controller
             'is_late_approved' => false,
         ]);
 
+        app(\App\Services\TelegramAttendanceService::class)->sendPunchNotification($user, 'check_in', $currentTime, [
+            'status' => $status,
+            'verify_mode' => 'web',
+        ]);
+
         return back()->with('success', 'Checked In Successfully!');
     }
 
@@ -75,11 +80,16 @@ class AttendanceController extends Controller
         }
 
         $checkInTime = \Carbon\Carbon::parse($attendance->date . ' ' . $attendance->check_in);
-        $workingMinutes = $checkInTime->diffInMinutes($currentTime);
+        $workingMinutes = (int) round($checkInTime->diffInMinutes($currentTime));
 
         $attendance->update([
             'check_out' => $currentTime->toTimeString(),
             'working_minutes' => $workingMinutes,
+        ]);
+
+        app(\App\Services\TelegramAttendanceService::class)->sendPunchNotification($user, 'check_out', $currentTime, [
+            'working_minutes' => $workingMinutes,
+            'verify_mode' => 'web',
         ]);
 
         return back()->with('success', 'Checked Out Successfully!');

@@ -315,6 +315,7 @@ class EmployeeController extends Controller
             'is_active'         => 'required|boolean',
             'tipsoi_identifier' => 'nullable|string|max:255',
             'rfid'              => 'nullable|string|max:255',
+            'telegram_id'       => 'nullable|string|max:100',
             'joining_date'      => 'nullable|date', // 🟢 Joining Date Rule
             'resume'            => 'nullable|file|mimes:pdf,doc,docx|max:2048',
             'nid'               => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
@@ -324,7 +325,7 @@ class EmployeeController extends Controller
             'deed_paper'        => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120', // 🟢 Deed Paper Rule
         ]);
 
-        $data = $request->only('name', 'email', 'phone', 'emp_id', 'designation', 'department', 'basic_salary', 'shift_type', 'is_active', 'tipsoi_identifier', 'rfid', 'joining_date');
+        $data = $request->only('name', 'email', 'phone', 'emp_id', 'designation', 'department', 'basic_salary', 'shift_type', 'is_active', 'tipsoi_identifier', 'rfid', 'telegram_id', 'joining_date');
         
         $data['company_id'] = $companyId;
         $data['password'] = Hash::make('password123');
@@ -566,6 +567,7 @@ class EmployeeController extends Controller
             'is_active'         => 'required|boolean',
             'tipsoi_identifier' => 'nullable|string|max:255',
             'rfid'              => 'nullable|string|max:255',
+            'telegram_id'       => 'nullable|string|max:100',
             'joining_date'      => 'nullable|date', // 🟢 Joining Date Rule
             'resume'            => 'nullable|file|mimes:pdf,doc,docx|max:2048',
             'nid'               => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
@@ -575,7 +577,7 @@ class EmployeeController extends Controller
             'deed_paper'        => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120', // 🟢 Deed Paper Rule
         ]);
 
-        $data = $request->only('name', 'email', 'phone', 'emp_id', 'designation', 'department', 'basic_salary', 'shift_type', 'is_active', 'tipsoi_identifier', 'rfid', 'joining_date'); 
+        $data = $request->only('name', 'email', 'phone', 'emp_id', 'designation', 'department', 'basic_salary', 'shift_type', 'is_active', 'tipsoi_identifier', 'rfid', 'telegram_id', 'joining_date'); 
 
         if ($request->hasFile('resume')) {
             if ($employee->resume_path) Storage::disk('public')->delete($employee->resume_path);

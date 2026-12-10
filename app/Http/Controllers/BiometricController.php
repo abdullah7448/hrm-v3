@@ -7,6 +7,7 @@ use App\Models\BiometricLog;
 use App\Models\Company;
 use App\Models\User;
 use App\Services\BiometricAttendanceService;
+use App\Services\TelegramAttendanceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -14,7 +15,8 @@ use Inertia\Inertia;
 class BiometricController extends Controller
 {
     public function __construct(
-        protected BiometricAttendanceService $service
+        protected BiometricAttendanceService $service,
+        protected TelegramAttendanceService $telegram
     ) {}
 
     public function index(Request $request)
@@ -50,7 +52,7 @@ class BiometricController extends Controller
             $employeesQuery->where('company_id', $companyId);
         }
         $employees = $employeesQuery->get([
-            'id', 'company_id', 'name', 'email', 'emp_id', 'tipsoi_identifier', 'rfid', 'designation', 'department', 'shift_type', 'photo',
+            'id', 'company_id', 'name', 'email', 'emp_id', 'tipsoi_identifier', 'rfid', 'telegram_id', 'designation', 'department', 'shift_type', 'photo',
         ]);
 
         $companies = $isSuperAdminGlobal
@@ -73,6 +75,7 @@ class BiometricController extends Controller
                 'ws_url' => "ws://{$localIp}:{$wsPort}",
                 'command' => 'npm run biometric-server',
             ],
+            'telegramConfig' => $this->telegram->getSettings(),
         ]);
     }
 
@@ -187,14 +190,60 @@ class BiometricController extends Controller
         $validated = $request->validate([
             'tipsoi_identifier' => 'nullable|string|max:100',
             'rfid' => 'nullable|string|max:100',
+            'telegram_id' => 'nullable|string|max:100',
         ]);
 
         $employee->update([
-            'tipsoi_identifier' => filled($validated['tipsoi_identifier']) ? trim($validated['tipsoi_identifier']) : null,
-            'rfid' => filled($validated['rfid']) ? trim($validated['rfid']) : null,
+            'tipsoi_identifier' => filled($validated['tipsoi_identifier'] ?? null) ? trim($validated['tipsoi_identifier']) : null,
+            'rfid' => filled($validated['rfid'] ?? null) ? trim($validated['rfid']) : null,
+            'telegram_id' => filled($validated['telegram_id'] ?? null) ? trim($validated['telegram_id']) : null,
         ]);
 
-        return back()->with('success', "Biometric ID updated for {$employee->name}!");
+        return back()->with('success', "Biometric & Telegram ID updated for {$employee->name}!");
+    }
+
+    public function updateTelegramSettings(Request $request)
+    {
+        $validated = $request->validate([
+            'enabled' => 'boolean',
+            'bot_token' => 'nullable|string|max:255',
+            'chat_id' => 'nullable|string|max:100',
+            'group_invite_url' => 'nullable|string|max:255',
+        ]);
+
+        $this->telegram->saveSettings($validated);
+
+        return back()->with('success', 'Telegram group notification settings saved!');
+    }
+
+    public function detectTelegramChats(Request $request)
+    {
+        $validated = $request->validate([
+            'bot_token' => 'nullable|string|max:255',
+        ]);
+
+        $result = $this->telegram->detectGroupChats($validated['bot_token'] ?? null);
+
+        return response()->json($result, $result['ok'] ? 200 : 422);
+    }
+
+    public function testTelegram(Request $request)
+    {
+        $validated = $request->validate([
+            'bot_token' => 'nullable|string|max:255',
+            'chat_id' => 'nullable|string|max:100',
+        ]);
+
+        $result = $this->telegram->sendTestMessage(
+            $validated['bot_token'] ?? null,
+            $validated['chat_id'] ?? null
+        );
+
+        if ($result['sent']) {
+            return back()->with('success', $result['message']);
+        }
+
+        return back()->with('error', $result['message']);
     }
 
     public function simulatePunch(Request $request)
