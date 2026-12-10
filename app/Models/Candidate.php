@@ -10,16 +10,19 @@ class Candidate extends Model
     use HasFactory;
 
     protected $fillable = [
-        'company_id', 
-        'name', 
-        'email', 
-        'phone', 
-        'position', 
-        'iq_score', 
-        'department_score', 
-        'resume_path', 
-        'nid_path', 
-        'certificate_path', 
+        'company_id',
+        'referral_link_id',
+        'referred_by_name',
+        'referred_by_slug',
+        'name',
+        'email',
+        'phone',
+        'position',
+        'iq_score',
+        'department_score',
+        'resume_path',
+        'nid_path',
+        'certificate_path',
         'status'
     ];
     
@@ -31,6 +34,10 @@ class Candidate extends Model
 
     public function company() {
         return $this->belongsTo(Company::class);
+    }
+
+    public function referralLink() {
+        return $this->belongsTo(ApplicationReferralLink::class, 'referral_link_id');
     }
 
     // public function assessment() 

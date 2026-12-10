@@ -72,6 +72,79 @@ class PerformanceScoreService
         ];
     }
 
+    /** Targets used to mark each KPI as met / near / missed. */
+    public const KPI_TARGETS = [
+        'completion_rate' => 90,   // %
+        'on_time_rate' => 85,      // %
+        'weighted_completion' => 90, // %
+        'avg_rating' => 4.0,       // out of 5
+        'avg_turnaround_days' => 3, // lower is better
+        'overdue_open' => 0,       // lower is better
+    ];
+
+    /**
+     * Task KPIs generated from the employee's own admin-assigned tasks for the month.
+     * Each KPI: key, label, value, unit, target, status (met|near|missed|none), detail.
+     */
+    public function taskKpis(User $user, Carbon $month): array
+    {
+        $start = $month->copy()->startOfMonth();
+        $end = $month->copy()->endOfMonth();
+
+        $tasks = Task::where('assigned_to', $user->id)
+            ->where('source', 'assigned')
+            ->where(function ($q) use ($start, $end) {
+                $q->whereBetween('due_date', [$start->toDateString(), $end->toDateString()])
+                  ->orWhere(function ($q2) use ($start, $end) {
+                      $q2->whereNull('due_date')->whereBetween('created_at', [$start, $end]);
+                  });
+            })
+            ->get();
+
+        $countable = $tasks->filter(fn (Task $t) => $t->isDone() || ! $t->due_date || $t->due_date->lte(Carbon::today()));
+        $done = $countable->filter->isDone();
+        $weight = fn (Task $t) => ['high' => 3, 'medium' => 2, 'low' => 1][$t->priority] ?? 2;
+
+        $totalCount = $countable->count();
+        $doneCount = $done->count();
+        $onTime = $done->filter(fn (Task $t) => ! $t->due_date || ! $t->submitted_at || $t->submitted_at->lte($t->due_date->copy()->endOfDay()))->count();
+        $totalWeight = $countable->sum($weight);
+        $doneWeight = $done->sum($weight);
+        $overdue = $tasks->filter(fn (Task $t) => $t->is_overdue)->count();
+        $ratings = $tasks->whereNotNull('rating')->pluck('rating');
+        $turnaround = $done->filter(fn (Task $t) => $t->submitted_at)
+            ->map(fn (Task $t) => $t->created_at->diffInHours($t->submitted_at) / 24);
+
+        $t = self::KPI_TARGETS;
+
+        return [
+            $this->kpi('completion_rate', 'Task Completion', $totalCount ? round($doneCount / $totalCount * 100) : null, '%', $t['completion_rate'], true,
+                $totalCount ? "{$doneCount} of {$totalCount} due tasks done" : 'No due tasks'),
+            $this->kpi('on_time_rate', 'On-time Delivery', $doneCount ? round($onTime / $doneCount * 100) : null, '%', $t['on_time_rate'], true,
+                $doneCount ? "{$onTime} of {$doneCount} submitted on time" : 'Nothing submitted yet'),
+            $this->kpi('weighted_completion', 'Priority-weighted Completion', $totalWeight ? round($doneWeight / $totalWeight * 100) : null, '%', $t['weighted_completion'], true,
+                'High-priority tasks count 3x, medium 2x, low 1x'),
+            $this->kpi('avg_rating', 'Average Review Rating', $ratings->isNotEmpty() ? round($ratings->avg(), 1) : null, '/5', $t['avg_rating'], true,
+                $ratings->isNotEmpty() ? $ratings->count().' reviewed task(s)' : 'No reviews yet'),
+            $this->kpi('avg_turnaround_days', 'Avg Turnaround', $turnaround->isNotEmpty() ? round($turnaround->avg(), 1) : null, ' days', $t['avg_turnaround_days'], false,
+                'Average time from task creation to submission'),
+            $this->kpi('overdue_open', 'Overdue Open Tasks', $tasks->isEmpty() ? null : $overdue, '', $t['overdue_open'], false,
+                $overdue ? 'Past due and not submitted' : 'Nothing overdue'),
+        ];
+    }
+
+    private function kpi(string $key, string $label, $value, string $unit, $target, bool $higherIsBetter, string $detail): array
+    {
+        $status = 'none';
+        if ($value !== null) {
+            $met = $higherIsBetter ? $value >= $target : $value <= $target;
+            $near = $higherIsBetter ? $value >= $target * 0.8 : $value <= $target * 1.5;
+            $status = $met ? 'met' : ($near ? 'near' : 'missed');
+        }
+
+        return compact('key', 'label', 'value', 'unit', 'target', 'status', 'detail') + ['higher_is_better' => $higherIsBetter];
+    }
+
     private function grade(?float $total): string
     {
         return match (true) {
@@ -115,7 +188,9 @@ class PerformanceScoreService
 
     private function taskFactor(User $user, Carbon $start, Carbon $monthEnd): array
     {
+        // Only admin-assigned tasks count; self-added tasks are personal to-dos and cannot inflate the score.
         $tasks = Task::where('assigned_to', $user->id)
+            ->where('source', 'assigned')
             ->where(function ($q) use ($start, $monthEnd) {
                 $q->whereBetween('due_date', [$start->toDateString(), $monthEnd->toDateString()])
                   ->orWhere(function ($q2) use ($start, $monthEnd) {
@@ -198,6 +273,7 @@ class PerformanceScoreService
     private function ratingFactor(User $user, Carbon $start, Carbon $monthEnd): array
     {
         $ratings = Task::where('assigned_to', $user->id)
+            ->where('source', 'assigned')
             ->whereNotNull('rating')
             ->whereBetween('reviewed_at', [$start, $monthEnd])
             ->pluck('rating');

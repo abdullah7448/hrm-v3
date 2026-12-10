@@ -2,10 +2,10 @@
     <div class="flex h-screen bg-gray-50 font-sans overflow-hidden">
         
         <!-- Mobile Sidebar Backdrop -->
-        <div v-if="sidebarOpen" @click="sidebarOpen = false" class="fixed inset-0 z-20 bg-black/50 transition-opacity lg:hidden"></div>
+        <div v-if="sidebarOpen" @click="sidebarOpen = false" class="fixed inset-0 z-[45] bg-black/50 transition-opacity lg:hidden"></div>
 
         <!-- Sidebar -->
-        <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'" class="fixed inset-y-0 left-0 z-30 w-64 bg-gray-900 text-white h-full flex flex-col shadow-2xl transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:inset-auto">
+        <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'" class="fixed inset-y-0 left-0 z-50 w-64 bg-gray-900 text-white h-full flex flex-col shadow-2xl transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:inset-auto">
             
             <!-- Logo Area -->
             <div class="flex items-center justify-between h-20 px-5 border-b border-gray-800">
@@ -217,6 +217,14 @@
                             </Link>
                         </li>
 
+                        <!-- Monthly KPI Report -->
+                        <li>
+                            <Link :href="route('kpi.index')" :class="{'bg-gray-800 text-white border-blue-500': route().current('kpi.*')}" class="relative flex flex-row items-center h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-6 pl-4 transition-all">
+                                <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path></svg>
+                                <span class="ml-3 text-sm font-medium">KPI Report</span>
+                            </Link>
+                        </li>
+
                         <!-- Leave Requests Link (Admin View) -->
                         <li>
                             <Link :href="route('leaves.index')" :class="{'bg-gray-800 text-white border-blue-500': route().current('leaves.index')}" class="relative flex flex-row items-center h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-6 pl-4 transition-all">
@@ -245,6 +253,14 @@
                             <Link :href="route('my-tasks')" :class="{'bg-gray-800 text-white border-blue-500': route().current('my-tasks')}" class="relative flex flex-row items-center h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-6 pl-4 transition-all">
                                 <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
                                 <span class="ml-3 text-sm font-medium">My Tasks & Score</span>
+                            </Link>
+                        </li>
+
+                        <!-- My KPI -->
+                        <li>
+                            <Link :href="route('my-kpi')" :class="{'bg-gray-800 text-white border-blue-500': route().current('my-kpi')}" class="relative flex flex-row items-center h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-6 pl-4 transition-all">
+                                <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path></svg>
+                                <span class="ml-3 text-sm font-medium">My KPI</span>
                             </Link>
                         </li>
 
@@ -308,14 +324,15 @@
         <main class="flex-1 flex flex-col h-screen overflow-y-auto">
             
             <!-- Header with Mobile Hamburger Toggle Button -->
-            <header class="bg-white shadow-sm sticky top-0 z-10 flex items-center justify-between px-6 lg:px-8 h-20">
+            <!-- z-40: above page content (heroes use z-10/z-20), below modals (z-50) -->
+            <header class="bg-white/95 backdrop-blur shadow-sm sticky top-0 z-40 flex items-center justify-between px-6 lg:px-10 py-5 min-h-[6rem]">
                 <div class="flex items-center gap-4 flex-1 min-w-0">
                     <!-- Hamburger Toggle Button (Mobile Only) -->
                     <button @click="sidebarOpen = !sidebarOpen" class="text-gray-500 hover:text-gray-700 lg:hidden focus:outline-none shrink-0">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
                     </button>
 
-                    <div class="text-xl font-bold text-gray-800 flex-1 min-w-0">
+                    <div class="text-2xl font-bold text-gray-800 flex-1 min-w-0">
                         <slot name="header">Dashboard</slot>
                     </div>
                 </div>

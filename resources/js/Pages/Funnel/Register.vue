@@ -8,6 +8,13 @@
             <p class="mt-2 text-center text-sm text-gray-600">
                 Take the first step towards your career at {{ company.name }}.
             </p>
+            <div v-if="referralLink" class="mt-3 flex justify-center">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold shadow-sm">
+                    <span>Referred by:</span>
+                    <span>{{ referralLink.person_name }}</span>
+                    <span v-if="referralLink.role_label" class="text-indigo-500 font-semibold">({{ referralLink.role_label }})</span>
+                </span>
+            </div>
         </div>
 
         <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
@@ -77,7 +84,8 @@ import { useForm } from '@inertiajs/vue3';
 // Props received from CandidateFunnelController
 const props = defineProps({
     company: Object,
-    departments: Array
+    departments: Array,
+    referralLink: { type: Object, default: null },
 });
 
 // Form state
@@ -85,15 +93,21 @@ const form = useForm({
     name: '',
     phone: '',
     email: '',
-    position: '', 
+    position: '',
+    ref: props.referralLink?.slug || '',
 });
 
 const submitForm = () => {
     // 🟢 Updated: স্পেসকে ড্যাশ (-) এ পরিণত করবে। (যেমন: BuzzBlu Hub -> buzzblu-hub)
     const companySlug = props.company.slug || props.company.name.toLowerCase().replace(/\s+/g, '-');
 
-    // রাউটের নাম candidate.apply.process এবং প্যারামিটার company_name দেওয়া হলো
-    form.post(route('candidate.apply.process', { company_name: companySlug }), {
+    const routeParams = { company_name: companySlug };
+    if (props.referralLink?.slug) {
+        routeParams.ref = props.referralLink.slug;
+    }
+
+    // রাউটের নাম candidate.apply.process এবং প্যারামিটার company_name (+ optional ref) দেওয়া হলো
+    form.post(route('candidate.apply.process', routeParams), {
         preserveScroll: true,
         onError: (errors) => {
             console.error("Form Validation Failed:", errors);

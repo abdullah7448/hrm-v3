@@ -43,6 +43,7 @@ class TaskController extends Controller
             'tasks' => $tasks,
             'recentUpdates' => $recentUpdates,
             'score' => $this->scores->calculate($user, $month),
+            'kpis' => $this->scores->taskKpis($user, $month),
             'previousScore' => $this->scores->calculate($user, $month->copy()->subMonthNoOverflow())['total'],
             'month' => $month->format('Y-m'),
             'today' => Carbon::today()->toDateString(),
@@ -238,6 +239,7 @@ class TaskController extends Controller
                     'total' => $score['total'],
                     'grade' => $score['grade'],
                     'factors' => $score['factors'],
+                    'kpis' => $this->scores->taskKpis($u, $month),
                 ];
             })
             ->sortByDesc(fn ($r) => $r['total'] ?? -1)

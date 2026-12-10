@@ -154,6 +154,7 @@ class TelegramAttendanceService
         try {
             $response = Http::timeout(10)->get("https://api.telegram.org/bot{$token}/getUpdates", [
                 'limit' => 50,
+                'allowed_updates' => json_encode(['message', 'edited_message', 'channel_post', 'my_chat_member', 'chat_member']),
             ]);
 
             $json = $response->json();
@@ -197,7 +198,7 @@ class TelegramAttendanceService
             if (empty($chats)) {
                 return [
                     'ok' => true,
-                    'message' => 'No group chats detected yet. Add your bot to the Telegram group and send any message (like "hi") in the group, then click Detect again.',
+                    'message' => 'No group chats detected yet. In your Telegram group, send a slash command like /start or /ping (or make the bot an Admin), then click Detect again.',
                     'chats' => [],
                 ];
             }

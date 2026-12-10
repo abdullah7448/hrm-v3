@@ -16,22 +16,169 @@
                 </form>
             </div>
 
-            <!-- Apply URL Section (New Feature) -->
-        <div class="bg-blue-50 border border-blue-200 rounded-xl p-5 mt-4 flex flex-col md:flex-row items-center justify-between shadow-sm">
-            <div class="mb-4 md:mb-0 text-center md:text-left">
-                <h4 class="text-blue-900 font-extrabold text-lg flex items-center justify-center md:justify-start gap-2">
-                    🔗 Public Application Link
-                </h4>
-                <p class="text-blue-700 text-sm mt-1">Share this unique link on Facebook or Job Portals to collect candidates.</p>
+            <!-- Public Application Links Section (General + Dynamic Per-Person Referral Links) -->
+            <div class="p-5 bg-gradient-to-br from-blue-50/90 to-indigo-50/70 border-b border-blue-200/80 space-y-5">
+                <!-- General Company Link -->
+                <div class="bg-white border border-blue-200 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
+                    <div class="text-center md:text-left">
+                        <h4 class="text-blue-900 font-extrabold text-base flex items-center justify-center md:justify-start gap-2">
+                            <span>🔗 General Public Application Link</span>
+                            <span class="px-2 py-0.5 text-[11px] font-bold bg-blue-100 text-blue-700 rounded-full">Direct</span>
+                        </h4>
+                        <p class="text-blue-700/90 text-xs mt-1">Default company-wide link (leads appear as Direct in Applications).</p>
+                    </div>
+                    <div class="flex items-center gap-2 w-full md:w-auto">
+                        <input type="text" readonly :value="applyUrl" class="bg-slate-50 border border-blue-200 text-gray-700 text-xs font-mono font-medium rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full md:w-80 p-2.5 outline-none cursor-text" />
+                        <button type="button" @click="copyLink(applyUrl, 'general')" :class="copiedKey === 'general' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'" class="px-4 py-2.5 text-white font-bold text-xs rounded-lg transition-all shadow-sm whitespace-nowrap">
+                            <span v-if="copiedKey === 'general'">✓ Copied</span>
+                            <span v-else>Copy Link</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Dynamic Per-Person Links Builder -->
+                <div class="bg-white border border-indigo-200 rounded-xl p-5 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                        <div>
+                            <h4 class="text-indigo-950 font-extrabold text-base flex items-center gap-2">
+                                <span>👥 Dynamic Per-Person Application Links</span>
+                                <span class="px-2.5 py-0.5 text-xs font-bold bg-indigo-100 text-indigo-700 rounded-full">{{ referralLinks.length }}</span>
+                            </h4>
+                            <p class="text-gray-500 text-xs mt-0.5">
+                                Create a unique application URL for each Manager / GM / HR (e.g. <strong>Manager Saddam</strong>, <strong>GM Faruk</strong>). Every lead applied via their link will automatically be tracked under their name in <strong>/applications</strong>.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Create New Person Link Form -->
+                    <form @submit.prevent="submitReferralLink" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-indigo-50/50 border border-indigo-100 rounded-xl p-4">
+                        <div class="md:col-span-3">
+                            <label class="block text-[11px] font-bold text-gray-600 uppercase mb-1">Pick Staff (Optional)</label>
+                            <select
+                                v-model="refForm.user_id"
+                                @change="onSelectStaff"
+                                class="w-full rounded-lg border-gray-300 text-sm focus:ring-indigo-500 focus:border-indigo-500 bg-white"
+                            >
+                                <option value="">-- Custom Person --</option>
+                                <option v-for="staff in staffList" :key="staff.id" :value="staff.id">
+                                    {{ staff.name }}{{ staff.designation ? ` (${staff.designation})` : '' }}
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="md:col-span-4">
+                            <label class="block text-[11px] font-bold text-gray-600 uppercase mb-1">Person Name *</label>
+                            <input
+                                v-model="refForm.person_name"
+                                type="text"
+                                required
+                                placeholder="e.g. Manager Saddam or GM Faruk"
+                                class="w-full rounded-lg border-gray-300 text-sm focus:ring-indigo-500 focus:border-indigo-500 bg-white"
+                            />
+                            <p v-if="refForm.errors.person_name" class="text-rose-500 text-xs mt-1">{{ refForm.errors.person_name }}</p>
+                        </div>
+
+                        <div class="md:col-span-3">
+                            <label class="block text-[11px] font-bold text-gray-600 uppercase mb-1">Role / Title (Optional)</label>
+                            <input
+                                v-model="refForm.role_label"
+                                type="text"
+                                placeholder="e.g. Manager, GM, HR"
+                                class="w-full rounded-lg border-gray-300 text-sm focus:ring-indigo-500 focus:border-indigo-500 bg-white"
+                            />
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <button
+                                type="submit"
+                                :disabled="refForm.processing"
+                                class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-lg shadow-sm transition disabled:opacity-50 whitespace-nowrap"
+                            >
+                                {{ refForm.processing ? 'Generating...' : '+ Generate Link' }}
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Generated Person Links Table -->
+                    <div v-if="referralLinks.length" class="overflow-x-auto border border-gray-100 rounded-xl">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead class="bg-gray-50 border-b border-gray-100 text-gray-500 text-[11px] uppercase tracking-wider">
+                                <tr>
+                                    <th class="p-3.5 font-bold">Person / Owner</th>
+                                    <th class="p-3.5 font-bold">Dynamic Application URL</th>
+                                    <th class="p-3.5 font-bold text-center">Leads</th>
+                                    <th class="p-3.5 font-bold text-center">Status</th>
+                                    <th class="p-3.5 font-bold text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                <tr v-for="link in referralLinks" :key="link.id" class="hover:bg-slate-50/70 transition">
+                                    <td class="p-3.5 whitespace-nowrap">
+                                        <div class="font-bold text-gray-900">{{ link.person_name }}</div>
+                                        <div class="flex items-center gap-1.5 mt-0.5">
+                                            <span v-if="link.role_label" class="px-2 py-0.5 text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100 rounded-full">
+                                                {{ link.role_label }}
+                                            </span>
+                                            <span class="text-[11px] font-mono text-gray-400">/{{ link.slug }}</span>
+                                        </div>
+                                    </td>
+                                    <td class="p-3.5">
+                                        <div class="flex items-center gap-2 max-w-lg">
+                                            <input
+                                                type="text"
+                                                readonly
+                                                :value="link.url"
+                                                class="w-full bg-slate-50 border border-gray-200 text-gray-700 text-xs font-mono rounded-lg px-2.5 py-2 outline-none"
+                                            />
+                                            <button
+                                                type="button"
+                                                @click="copyLink(link.url, `ref-${link.id}`)"
+                                                :class="copiedKey === `ref-${link.id}` ? 'bg-emerald-600 text-white' : 'bg-indigo-600 hover:bg-indigo-700 text-white'"
+                                                class="px-3 py-2 text-xs font-bold rounded-lg transition whitespace-nowrap shadow-sm"
+                                            >
+                                                {{ copiedKey === `ref-${link.id}` ? '✓ Copied' : 'Copy' }}
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td class="p-3.5 text-center whitespace-nowrap">
+                                        <Link
+                                            :href="route('applications.index', { source: link.slug })"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-extrabold transition"
+                                            :title="`View leads under ${link.person_name}`"
+                                        >
+                                            <span>{{ link.candidates_count }}</span>
+                                            <span class="font-semibold">Leads</span>
+                                        </Link>
+                                    </td>
+                                    <td class="p-3.5 text-center whitespace-nowrap">
+                                        <button
+                                            type="button"
+                                            @click="toggleReferralLink(link)"
+                                            :class="link.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'"
+                                            class="px-2.5 py-1 rounded-full text-xs font-bold transition"
+                                        >
+                                            {{ link.is_active ? 'Active' : 'Paused' }}
+                                        </button>
+                                    </td>
+                                    <td class="p-3.5 text-right whitespace-nowrap">
+                                        <button
+                                            type="button"
+                                            @click="deleteReferralLink(link)"
+                                            class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg text-xs font-bold transition"
+                                        >
+                                            Delete
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div v-else class="text-center py-6 bg-slate-50 rounded-xl border border-dashed border-gray-300 text-xs text-gray-500">
+                        No dynamic per-person links generated yet. Enter a name like <strong>Manager Saddam</strong> or <strong>GM Faruk</strong> above and click <strong>+ Generate Link</strong>.
+                    </div>
+                </div>
             </div>
-            <div class="flex items-center gap-2 w-full md:w-auto">
-                <input type="text" readonly :value="applyUrl" class="bg-white border border-blue-300 text-gray-700 text-sm font-medium rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full md:w-80 p-2.5 outline-none cursor-text shadow-inner" />
-                <button @click="copyLink" :class="copied ? 'bg-green-500 hover:bg-green-600' : 'bg-blue-600 hover:bg-blue-700'" class="px-5 py-2.5 text-white font-bold text-sm rounded-lg transition-all shadow-md whitespace-nowrap flex items-center gap-1">
-                    <span v-if="copied">✓ Copied</span>
-                    <span v-else>Copy Link</span>
-                </button>
-            </div>
-        </div>
 
             <!-- Positions Table -->
             <div class="overflow-x-auto">
@@ -189,22 +336,73 @@
 
 <script setup>
 import { ref, computed } from 'vue';
-import { useForm, router } from '@inertiajs/vue3';
+import { Link, useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { swalConfirm } from '@/utils/swal';
 
 const props = defineProps({
     positions: Array,
     questions: Array,
-    applyUrl: String
+    applyUrl: String,
+    referralLinks: { type: Array, default: () => [] },
+    staffList: { type: Array, default: () => [] },
 });
 
-// Copy to Clipboard Logic
-const copied = ref(false);
-const copyLink = () => {
-    navigator.clipboard.writeText(props.applyUrl);
-    copied.value = true;
-    setTimeout(() => { copied.value = false; }, 2000); // ২ সেকেন্ড পর আবার 'Copy Link' হয়ে যাবে
+// Copy to Clipboard Logic (Supports General + Dynamic Per-Person Links)
+const copiedKey = ref(null);
+const copyLink = async (url, key = 'general') => {
+    try {
+        await navigator.clipboard.writeText(url);
+    } catch {
+        const el = document.createElement('textarea');
+        el.value = url;
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+    }
+    copiedKey.value = key;
+    setTimeout(() => {
+        if (copiedKey.value === key) copiedKey.value = null;
+    }, 2000);
+};
+
+// Dynamic Per-Person Application Link Form
+const refForm = useForm({
+    user_id: '',
+    person_name: '',
+    role_label: '',
+});
+
+const onSelectStaff = () => {
+    const selected = props.staffList.find((s) => String(s.id) === String(refForm.user_id));
+    if (selected) {
+        refForm.person_name = selected.name;
+        refForm.role_label = selected.designation || '';
+    }
+};
+
+const submitReferralLink = () => {
+    refForm.post(route('positions.referral-links.store'), {
+        preserveScroll: true,
+        onSuccess: () => refForm.reset(),
+    });
+};
+
+const toggleReferralLink = (link) => {
+    router.patch(route('positions.referral-links.toggle', link.id), {}, { preserveScroll: true });
+};
+
+const deleteReferralLink = async (link) => {
+    const confirmed = await swalConfirm({
+        title: 'Delete Dynamic Link?',
+        text: `Remove "${link.person_name}"'s link? Existing leads submitted via this link will stay safe in Applications.`,
+        confirmButtonText: 'Yes, Delete',
+        confirmButtonColor: '#dc2626',
+    });
+    if (confirmed) {
+        router.delete(route('positions.referral-links.destroy', link.id), { preserveScroll: true });
+    }
 };
 
 // Position Form Logic

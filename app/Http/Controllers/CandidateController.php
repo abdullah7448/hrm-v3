@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Models\ApplicationReferralLink;
 use App\Models\Candidate;
 use App\Models\Question;
 use App\Models\User;
@@ -15,22 +16,30 @@ use Illuminate\Support\Facades\Log;
 
 class CandidateController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         // Base Controller theke dynamic company ID neya holo
         $companyId = $this->getActiveCompanyId();
 
-        $candidates = \App\Models\Candidate::with('assessment')
-            ->where('company_id', $companyId)->latest()->get();
-        
-        // Template ebong company-r proshnogulo Merge kora
-        $globalIQ = \App\Models\Question::getGlobalIQQuestions();
-        $companyQuestions = \App\Models\Question::where('company_id', $companyId)->get()->toArray();
-        $questions = array_merge($globalIQ, $companyQuestions); 
+        $candidates = Candidate::with(['assessment', 'referralLink:id,person_name,role_label,slug'])
+            ->where('company_id', $companyId)
+            ->latest()
+            ->get();
 
-        return Inertia::render('Admin/Candidates/Index', [ 
+        $referralLinks = ApplicationReferralLink::where('company_id', $companyId)
+            ->orderBy('person_name')
+            ->get(['id', 'person_name', 'role_label', 'slug', 'is_active']);
+
+        // Template ebong company-r proshnogulo Merge kora
+        $globalIQ = Question::getGlobalIQQuestions();
+        $companyQuestions = Question::where('company_id', $companyId)->get()->toArray();
+        $questions = array_merge($globalIQ, $companyQuestions);
+
+        return Inertia::render('Admin/Candidates/Index', [
             'candidates' => $candidates,
-            'questions' => $questions
+            'questions' => $questions,
+            'referralLinks' => $referralLinks,
+            'initialSource' => (string) $request->query('source', ''),
         ]);
     }
 

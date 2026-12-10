@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Models\ApplicationReferralLink;
 use App\Models\Company;
 use App\Models\Candidate;
 use App\Models\Question;
@@ -39,7 +40,20 @@ class CandidateFunnelController extends Controller
         return redirect()->back(); 
     }
 
-    public function showRegister($company_name)
+    private function resolveReferralLink(int $companyId, ?string $refSlug): ?ApplicationReferralLink
+    {
+        $slug = trim((string) $refSlug);
+        if ($slug === '') {
+            return null;
+        }
+
+        return ApplicationReferralLink::where('company_id', $companyId)
+            ->where('slug', $slug)
+            ->where('is_active', true)
+            ->first();
+    }
+
+    public function showRegister(Request $request, $company_name, ?string $ref = null)
     {
         // 🟢 Updated: শুধু ড্যাশ (-) কে স্পেসে রূপান্তর করে খুঁজবে, কিন্তু অরিজিনাল নামটাই সেশনে রাখবে
         $searchName = str_replace('-', ' ', $company_name);
@@ -49,9 +63,21 @@ class CandidateFunnelController extends Controller
             
         $company_id = $company->id;
 
-        // 🟢 সেশনে অরিজিনাল $company_name টাই সেভ থাকবে (যাতে ইউআরএল পরিবর্তন না হয়)
+        // Dynamic Referral Link Resolution (supports /apply/{company}/{ref} or ?ref=...)
+        $refSlug = $ref ?: $request->query('ref');
+        $referralLink = $this->resolveReferralLink($company_id, $refSlug);
+
+        // 🟢 সেশনে অরিজিনাল $company_name ও referral link সেভ থাকবে
         session(['company_slug' => $company_name]);
         session(['company_id' => $company_id]);
+        if ($referralLink) {
+            session([
+                'referral_link_id' => $referralLink->id,
+                'referral_link_slug' => $referralLink->slug,
+            ]);
+        } elseif ($refSlug === null || $refSlug === '') {
+            session()->forget(['referral_link_id', 'referral_link_slug']);
+        }
 
         if (session()->has('candidate_id')) {
             $candidate = \App\Models\Candidate::find(session('candidate_id'));
@@ -65,17 +91,24 @@ class CandidateFunnelController extends Controller
 
         return Inertia::render('Funnel/Register', [
             'company' => $company,
-            'departments' => $positions
+            'departments' => $positions,
+            'referralLink' => $referralLink ? [
+                'id' => $referralLink->id,
+                'person_name' => $referralLink->person_name,
+                'role_label' => $referralLink->role_label,
+                'slug' => $referralLink->slug,
+            ] : null,
         ]);
     }
 
-    public function processRegister(Request $request, $company_name)
+    public function processRegister(Request $request, $company_name, ?string $ref = null)
     {
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
             'phone' => 'required|string|max:20',
             'position' => 'required|string',
+            'ref' => 'nullable|string|max:120',
         ]);
 
         // 🟢 Updated: ড্যাশ (-) কে স্পেসে রূপান্তর করে খুঁজবে
@@ -99,8 +132,22 @@ class CandidateFunnelController extends Controller
             session()->forget('candidate_id');
         }
 
+        // Resolve Referral Link from route param, request payload/query, or session
+        $refSlug = $ref ?: ($request->input('ref') ?: $request->query('ref'));
+        $referralLink = $this->resolveReferralLink($company_id, $refSlug);
+
+        if (! $referralLink && session()->has('referral_link_id')) {
+            $referralLink = ApplicationReferralLink::where('company_id', $company_id)
+                ->where('id', session('referral_link_id'))
+                ->where('is_active', true)
+                ->first();
+        }
+
         $candidate = \App\Models\Candidate::create([
             'company_id' => $company_id,
+            'referral_link_id' => $referralLink?->id,
+            'referred_by_name' => $referralLink?->person_name,
+            'referred_by_slug' => $referralLink?->slug,
             'name' => $request->name,
             'email' => $request->email,
             'phone' => $request->phone,

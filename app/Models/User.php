@@ -44,7 +44,13 @@ class User extends Authenticatable
         'iq_pdf_path',
         'joining_date',
         'deed_paper_path',
+        'kpi_template_id',
     ];
+
+    public function kpiTemplate()
+    {
+        return $this->belongsTo(KpiTemplate::class);
+    }
 
     public function company() {
     return $this->belongsTo(Company::class);

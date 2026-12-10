@@ -6,7 +6,7 @@
 
         <!-- Filters Section -->
         <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mt-4">
-            <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-6 gap-4">
                 
                 <!-- Search Filter (Name, Email, Phone) -->
                 <div class="md:col-span-2">
@@ -17,6 +17,17 @@
                         placeholder="Search by name, email or phone..." 
                         class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
                     />
+                </div>
+
+                <!-- Lead Source / Referred By Filter Dropdown -->
+                <div>
+                    <label class="block text-xs font-semibold text-indigo-600 uppercase mb-1">Lead Source (Under)</label>
+                    <select v-model="filters.source" class="w-full px-3 py-2 border border-indigo-300 bg-indigo-50/40 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm font-semibold text-gray-800">
+                        <option value="">All Leads ({{ candidates.length }})</option>
+                        <option v-for="src in availableSources" :key="src.value" :value="src.value">
+                            {{ src.label }} ({{ src.count }})
+                        </option>
+                    </select>
                 </div>
 
                 <!-- Position Filter -->
@@ -64,6 +75,7 @@
                         <tr class="bg-gray-50 border-b border-gray-100 text-gray-500 text-xs uppercase tracking-wider">
                             <th class="p-4 font-semibold">Candidate Info</th>
                             <th class="p-4 font-semibold">Applied Position</th>
+                            <th class="p-4 font-semibold">Referred By (Lead Source)</th>
                             <th class="p-4 font-semibold">Applied Date</th>
                             <th class="p-4 font-semibold">Status</th>
                             <th class="p-4 font-semibold text-right">Actions</th>
@@ -79,7 +91,21 @@
                             <td class="p-4 text-sm font-semibold text-blue-600">
                                 {{ candidate.position }}
                             </td>
-                            <td class="p-4 text-sm text-gray-600 font-medium">
+                            <td class="p-4 whitespace-nowrap">
+                                <div v-if="getReferrerName(candidate)" class="inline-flex flex-col">
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 w-fit">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                                        {{ getReferrerName(candidate) }}
+                                    </span>
+                                    <span v-if="candidate.referral_link?.role_label" class="text-[11px] text-gray-400 mt-0.5 pl-1">
+                                        {{ candidate.referral_link.role_label }}
+                                    </span>
+                                </div>
+                                <span v-else class="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-500">
+                                    Direct
+                                </span>
+                            </td>
+                            <td class="p-4 text-sm text-gray-600 font-medium whitespace-nowrap">
                                 {{ formatDate(candidate.created_at) }}
                             </td>
                             <td class="p-4">
@@ -90,14 +116,14 @@
                                     {{ candidate.status || 'Pending' }}
                                 </span>
                             </td>
-                            <td class="p-4 text-right space-x-3">
+                            <td class="p-4 text-right space-x-3 whitespace-nowrap">
                                 <button @click="openModal(candidate)" class="text-blue-600 hover:text-blue-900 text-sm font-semibold bg-blue-50 px-3 py-1 rounded">
                                     View Details
                                 </button>
                             </td>
                         </tr>
                         <tr v-if="filteredCandidates.length === 0">
-                            <td colspan="5" class="p-8 text-center text-gray-500">
+                            <td colspan="6" class="p-8 text-center text-gray-500">
                                 <div class="flex flex-col items-center justify-center">
                                     <svg class="w-12 h-12 text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                                     <p class="font-medium text-gray-600">No matching applications found.</p>
@@ -117,7 +143,12 @@
                 <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
                     <div>
                         <h3 class="text-lg font-bold text-gray-900">{{ selectedCandidate.name }}'s Details</h3>
-                        <p class="text-sm text-gray-500">Applying for: {{ selectedCandidate.position }}</p>
+                        <p class="text-sm text-gray-500">
+                            Applying for: <span class="font-semibold text-gray-700">{{ selectedCandidate.position }}</span>
+                            <span v-if="getReferrerName(selectedCandidate)" class="ml-2 px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded-full text-xs font-bold">
+                                Lead via: {{ getReferrerName(selectedCandidate) }}
+                            </span>
+                        </p>
                     </div>
                     <button @click="closeModal" class="text-gray-400 hover:text-red-500 text-2xl font-bold">&times;</button>
                 </div>
@@ -237,14 +268,25 @@ import { swalConfirm } from '@/utils/swal';
 
 const props = defineProps({
     candidates: { type: Array, default: () => [] },
-    questions: { type: Array, default: () => [] }
+    questions: { type: Array, default: () => [] },
+    referralLinks: { type: Array, default: () => [] },
+    initialSource: { type: String, default: '' },
 });
+
+const getReferrerName = (candidate) => {
+    return candidate?.referral_link?.person_name || candidate?.referred_by_name || '';
+};
+
+const getReferrerKey = (candidate) => {
+    return candidate?.referral_link?.slug || candidate?.referred_by_slug || (candidate?.referred_by_name ? `name:${candidate.referred_by_name}` : '__direct__');
+};
 
 // =====================================
 // Search and Filter State
 // =====================================
 const filters = ref({
     search: '',
+    source: props.initialSource || '',
     position: '',
     status: '',
     date: ''
@@ -252,8 +294,45 @@ const filters = ref({
 
 // Reset Filters Function
 const resetFilters = () => {
-    filters.value = { search: '', position: '', status: '', date: '' };
+    filters.value = { search: '', source: '', position: '', status: '', date: '' };
 };
+
+// Dynamic Lead Source / Referrer options with counts
+const availableSources = computed(() => {
+    const map = new Map();
+
+    // First include all active/configured referral links so they always appear in the dropdown
+    for (const link of props.referralLinks || []) {
+        const label = link.role_label && !link.person_name.toLowerCase().includes(link.role_label.toLowerCase())
+            ? `${link.person_name} (${link.role_label})`
+            : link.person_name;
+        map.set(link.slug, { value: link.slug, label, count: 0 });
+    }
+
+    let directCount = 0;
+
+    for (const c of props.candidates || []) {
+        const key = getReferrerKey(c);
+        if (key === '__direct__') {
+            directCount++;
+            continue;
+        }
+        if (!map.has(key)) {
+            map.set(key, {
+                value: key,
+                label: getReferrerName(c) || key,
+                count: 0,
+            });
+        }
+        map.get(key).count++;
+    }
+
+    const list = Array.from(map.values());
+    if (directCount > 0) {
+        list.push({ value: '__direct__', label: 'Direct / General Link', count: directCount });
+    }
+    return list;
+});
 
 // Generate unique positions for dropdown dynamically
 const availablePositions = computed(() => {
@@ -277,28 +356,32 @@ const formatDate = (dateString) => {
 // Computed property to instantly filter candidates
 const filteredCandidates = computed(() => {
     return props.candidates.filter(candidate => {
-        // 1. Search Logic (Name, Email, Phone)
+        // 1. Search Logic (Name, Email, Phone, Referrer)
         const searchTerm = filters.value.search.toLowerCase();
         const matchesSearch = !searchTerm || 
             candidate.name.toLowerCase().includes(searchTerm) || 
             (candidate.email && candidate.email.toLowerCase().includes(searchTerm)) || 
-            (candidate.phone && candidate.phone.toLowerCase().includes(searchTerm));
+            (candidate.phone && candidate.phone.toLowerCase().includes(searchTerm)) ||
+            getReferrerName(candidate).toLowerCase().includes(searchTerm);
+
+        // 2. Lead Source / Referrer Logic
+        const matchesSource = !filters.value.source || getReferrerKey(candidate) === filters.value.source;
         
-        // 2. Position Logic
+        // 3. Position Logic
         const matchesPosition = !filters.value.position || candidate.position === filters.value.position;
         
-        // 3. Status Logic
+        // 4. Status Logic
         const currentStatus = candidate.status || 'Pending';
         const matchesStatus = !filters.value.status || currentStatus === filters.value.status;
         
-        // 4. Date Logic
+        // 5. Date Logic
         let matchesDate = true;
         if (filters.value.date && candidate.created_at) {
             const candidateDate = formatDate(candidate.created_at);
             matchesDate = candidateDate === filters.value.date;
         }
 
-        return matchesSearch && matchesPosition && matchesStatus && matchesDate;
+        return matchesSearch && matchesSource && matchesPosition && matchesStatus && matchesDate;
     });
 });
 

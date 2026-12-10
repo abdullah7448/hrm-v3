@@ -108,6 +108,9 @@ Route::middleware(['auth', 'verified', 'role:Company Admin|Super Admin'])->group
     Route::get('/positions', [\App\Http\Controllers\PositionController::class, 'index'])->name('positions.index');
     Route::post('/positions', [\App\Http\Controllers\PositionController::class, 'store'])->name('positions.store');
     Route::put('/positions/{position}', [\App\Http\Controllers\PositionController::class, 'update'])->name('positions.update');
+    Route::post('/positions/referral-links', [\App\Http\Controllers\PositionController::class, 'storeReferralLink'])->name('positions.referral-links.store');
+    Route::patch('/positions/referral-links/{referralLink}/toggle', [\App\Http\Controllers\PositionController::class, 'toggleReferralLink'])->name('positions.referral-links.toggle');
+    Route::delete('/positions/referral-links/{referralLink}', [\App\Http\Controllers\PositionController::class, 'destroyReferralLink'])->name('positions.referral-links.destroy');
     
     Route::post('/questions', [\App\Http\Controllers\QuestionController::class, 'store'])->name('questions.store');
     Route::delete('/questions/{question}', [\App\Http\Controllers\QuestionController::class, 'destroy'])->name('questions.destroy');
@@ -124,6 +127,16 @@ Route::middleware(['auth', 'verified', 'role:Company Admin|Super Admin'])->group
     Route::post('/tasks/{task}/review', [\App\Http\Controllers\TaskController::class, 'review'])->name('tasks.review');
     Route::delete('/tasks/{task}', [\App\Http\Controllers\TaskController::class, 'destroy'])->name('tasks.destroy');
     Route::get('/performance', [\App\Http\Controllers\TaskController::class, 'performance'])->name('performance.index');
+
+    // Monthly KPI Report (role-based rules, ranking, manager ratings)
+    Route::prefix('kpi')->name('kpi.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\KpiController::class, 'index'])->name('index');
+        Route::get('/settings', [\App\Http\Controllers\KpiController::class, 'settings'])->name('settings');
+        Route::put('/settings', [\App\Http\Controllers\KpiController::class, 'updateSettings'])->name('settings.update');
+        Route::get('/employees/{employee}', [\App\Http\Controllers\KpiController::class, 'show'])->name('show');
+        Route::post('/employees/{employee}/template', [\App\Http\Controllers\KpiController::class, 'assignTemplate'])->name('assign');
+        Route::post('/employees/{employee}/review', [\App\Http\Controllers\KpiController::class, 'saveReview'])->name('review');
+    });
 
     // Biometric Attendance Devices, Mapping & Live Logs
     Route::prefix('biometric')->name('biometric.')->group(function () {
@@ -172,6 +185,11 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/my-tasks/{task}/submit', [\App\Http\Controllers\TaskController::class, 'submit'])->name('my-tasks.submit');
     Route::post('/my-work-updates', [\App\Http\Controllers\TaskController::class, 'storeDailyUpdate'])->name('work-updates.store');
 
+    // My KPI (own data only) & daily KPI work report
+    Route::get('/my-kpi', [\App\Http\Controllers\KpiController::class, 'myKpi'])->name('my-kpi');
+    Route::post('/my-kpi/reports', [\App\Http\Controllers\KpiController::class, 'storeReport'])->name('my-kpi.reports.store');
+    Route::delete('/my-kpi/reports/{report}', [\App\Http\Controllers\KpiController::class, 'destroyReport'])->name('my-kpi.reports.destroy');
+
     Route::get('/leaves', [LeaveController::class, 'index'])->name('leaves.index'); 
     Route::post('/leaves', [LeaveController::class, 'store'])->name('leaves.store');
 });
@@ -194,8 +212,8 @@ Route::post('/apply/rules/process', [CandidateFunnelController::class, 'processR
 
 Route::get('/apply/success', [CandidateFunnelController::class, 'success'])->name('candidate.success');
 
-Route::get('/apply/{company_name}', [CandidateFunnelController::class, 'showRegister'])->name('candidate.apply.show');
-Route::post('/apply/{company_name}', [CandidateFunnelController::class, 'processRegister'])->name('candidate.apply.process');
+Route::get('/apply/{company_name}/{ref?}', [CandidateFunnelController::class, 'showRegister'])->name('candidate.apply.show');
+Route::post('/apply/{company_name}/{ref?}', [CandidateFunnelController::class, 'processRegister'])->name('candidate.apply.process');
 
 Route::get('/apply-reset/{company_name}', function ($company_name) {
     session()->forget('candidate_id');

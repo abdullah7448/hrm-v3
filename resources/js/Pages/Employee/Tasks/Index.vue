@@ -2,8 +2,10 @@
 import { computed, reactive, ref } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import TaskKpiGrid from '@/Components/TaskKpiGrid.vue';
 
 const props = defineProps({
+    kpis: { type: Array, default: () => [] },
     tasks: { type: Array, default: () => [] },
     recentUpdates: { type: Array, default: () => [] },
     score: { type: Object, required: true },
@@ -119,6 +121,15 @@ const priorityStyle = { low: 'text-gray-500', medium: 'text-amber-600', high: 't
                         <p class="text-[11px] text-blue-200 mt-2 leading-snug">{{ f.detail }}</p>
                     </div>
                 </div>
+            </div>
+
+            <!-- My Task KPIs (generated from my own assigned tasks) -->
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+                <div class="mb-4">
+                    <h3 class="font-extrabold text-gray-900">My Task KPIs · {{ score.month_name }}</h3>
+                    <p class="text-xs text-gray-500">Generated automatically from the tasks assigned to you this month.</p>
+                </div>
+                <TaskKpiGrid :kpis="kpis" />
             </div>
 
             <!-- Tabs -->

@@ -1,6 +1,12 @@
 <script setup>
+import { ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import MonthNav from '@/Components/MonthNav.vue';
+import TaskKpiGrid from '@/Components/TaskKpiGrid.vue';
+
+const expanded = ref(null);
+const toggle = (id) => { expanded.value = expanded.value === id ? null : id; };
 
 const props = defineProps({
     rows: { type: Array, default: () => [] },
@@ -27,11 +33,7 @@ const gradeStyle = (grade) => ({
         <template #header>
             <div class="flex flex-nowrap justify-between items-center gap-3 w-full">
                 <span class="truncate">Employee Performance</span>
-                <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" @click="changeMonth(-1)" class="px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-sm font-bold">‹</button>
-                    <span class="text-sm font-bold min-w-[8rem] text-center">{{ month_name }}</span>
-                    <button type="button" @click="changeMonth(1)" class="px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-sm font-bold">›</button>
-                </div>
+                <MonthNav :label="month_name" @prev="changeMonth(-1)" @next="changeMonth(1)" />
             </div>
         </template>
 
@@ -50,10 +52,11 @@ const gradeStyle = (grade) => ({
                 </thead>
                 <tbody class="divide-y divide-gray-100">
                     <tr v-if="!rows.length"><td colspan="7" class="p-10 text-center text-gray-500">No employees found.</td></tr>
-                    <tr v-for="(r, i) in rows" :key="r.id" class="hover:bg-gray-50">
+                    <template v-for="(r, i) in rows" :key="r.id">
+                    <tr class="hover:bg-gray-50 cursor-pointer" @click="toggle(r.id)">
                         <td class="px-4 py-3 text-gray-400 font-bold">{{ i + 1 }}</td>
                         <td class="px-4 py-3">
-                            <div class="font-bold text-gray-900">{{ r.name }}</div>
+                            <div class="font-bold text-gray-900">{{ r.name }} <span class="text-[11px] text-blue-600 font-bold">{{ expanded === r.id ? '▲ KPIs' : '▼ KPIs' }}</span></div>
                             <div class="text-xs text-gray-400">{{ [r.emp_id, r.designation].filter(Boolean).join(' · ') }}</div>
                         </td>
                         <td class="px-4 py-3 text-center">
@@ -64,6 +67,13 @@ const gradeStyle = (grade) => ({
                             <span class="font-bold text-gray-700">{{ r.factors[key].percent === null ? '--' : r.factors[key].percent + '%' }}</span>
                         </td>
                     </tr>
+                    <tr v-if="expanded === r.id" class="bg-slate-50">
+                        <td colspan="7" class="px-4 py-4">
+                            <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">{{ r.name }} · Task KPIs · {{ month_name }}</p>
+                            <TaskKpiGrid :kpis="r.kpis" />
+                        </td>
+                    </tr>
+                    </template>
                 </tbody>
             </table>
         </div>
