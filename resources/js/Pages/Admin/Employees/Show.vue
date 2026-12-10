@@ -550,7 +550,7 @@
                                     <h4 class="font-bold text-gray-800 text-sm uppercase tracking-wider border-b pb-2 mb-4">1. Attendance & Period Split ({{ payroll?.month_name }})</h4>
                                     <div class="grid grid-cols-2 sm:grid-cols-5 gap-4">
                                         <div>
-                                            <label class="block text-xs font-bold text-gray-600 mb-1">Day Count</label>
+                                            <label class="block text-xs font-bold text-gray-600 mb-1">Day Count (Month Days)</label>
                                             <input type="number" v-model.number="payrollForm.day_count" @input="recalculateFromRules" class="w-full rounded-lg border-gray-300 text-sm">
                                         </div>
                                         <div>
@@ -1148,6 +1148,15 @@ onUnmounted(() => {
 // 5. Month Filter Logic (Attendance & Payroll উভয় ট্যাবে কাজ করবে)
 const selectedMonthYear = ref(props.filterDate);
 
+const getDaysInMonth = (monthYearStr) => {
+    if (monthYearStr && /^\d{4}-\d{2}$/.test(monthYearStr)) {
+        const [y, m] = monthYearStr.split('-').map(Number);
+        return new Date(y, m, 0).getDate();
+    }
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+};
+
 const applyFilter = () => {
     router.get(`/employees/${props.employee.id}`, { 
         month_year: selectedMonthYear.value 
@@ -1160,7 +1169,7 @@ const applyFilter = () => {
 // 6. Dynamic Payroll Form State
 const payrollForm = useForm({
     month_year: props.payroll?.month_year || props.filterDate,
-    day_count: props.payroll?.day_count ?? 30,
+    day_count: props.payroll?.day_count ?? getDaysInMonth(props.filterDate),
     active_days: props.payroll?.active_days ?? 0,
     late_days: props.payroll?.late_days ?? 0,
     leave_days: props.payroll?.leave_days ?? 0,
@@ -1339,12 +1348,12 @@ const removeAdvanceEntry = (index) => {
     savePayrollData(false);
 };
 
-// 🟢 Auto Recalculate Function
+// 🟢 Auto Recalculate Function (Dynamic 28/29/30/31 Calendar Days)
 const recalculateFromRules = () => {
     const basic = Number(props.employee?.basic_salary) || 0;
     payrollForm.basic_salary = basic;
 
-    const dayCount = Number(payrollForm.day_count) || 30;
+    const dayCount = Number(payrollForm.day_count) || getDaysInMonth(selectedMonthYear.value);
     const perDay = dayCount > 0 ? (basic / dayCount) : 0;
 
     const activeDays = Number(payrollForm.active_days) || 0;
@@ -1357,18 +1366,21 @@ const recalculateFromRules = () => {
     payrollForm.training_payment = trainingDays > 0 ? 1000 : 0;
 
     const internPerDay = perDay * (internPercent / 100);
-    payrollForm.internship_payment = Math.floor(internDays * internPerDay);
+    payrollForm.internship_payment = Math.floor(internDays * internPerDay + 0.0001);
 
     const regularDays = Math.max(0, activeDays - trainingDays - internDays);
-    payrollForm.received_basic_salary = Math.floor(regularDays * perDay);
+    payrollForm.received_basic_salary = (regularDays >= dayCount && trainingDays === 0 && internDays === 0)
+        ? Math.round(basic)
+        : Math.floor(regularDays * perDay + 0.0001);
 
-    payrollForm.attendance_bonus = activeDays >= 26 
+    const allowedLeaves = 4;
+    const fullBonusDays = Math.max(1, dayCount - allowedLeaves);
+    payrollForm.attendance_bonus = activeDays >= fullBonusDays 
         ? 2000 
         : Math.round((2000 / dayCount) * activeDays);
 
-    const allowedLeaves = 4;
     const unusedLeaves = Math.max(0, allowedLeaves - leaveDays);
-    payrollForm.overtime = activeDays >= 15 ? Math.floor(unusedLeaves * perDay) : 0;
+    payrollForm.overtime = activeDays >= 15 ? Math.floor(unusedLeaves * perDay + 0.0001) : 0;
 
     let latePenaltyDays = 0;
     if (lateDays > 3) {

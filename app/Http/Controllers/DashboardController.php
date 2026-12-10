@@ -241,18 +241,21 @@ class DashboardController extends Controller
                 ->first();
 
             $basicSalary = (float) ($user->basic_salary ?? 0);
-            $dayCount = 30;
+            $dayCount = $parsedDate->daysInMonth; // Auto 28, 29, 30, or 31 based on current month
             $perDaySalary = $basicSalary > 0 ? ($basicSalary / $dayCount) : 0;
             $allowedLeave = 4;
             $countedLeaves = min($leaveCount, $allowedLeave);
             $extraUnapprovedLeaves = max(0, $leaveCount - $allowedLeave);
             $activeDays = $presentCount + $lateCount + $countedLeaves;
             $unusedLeaveDays = max(0, $allowedLeave - $leaveCount);
-            $overtimeAmount = ($activeDays >= 15) ? floor($unusedLeaveDays * $perDaySalary) : 0;
-            $autoBonus = ($activeDays >= 26) ? 2000 : round((2000 / $dayCount) * $activeDays);
+            $overtimeAmount = ($activeDays >= 15) ? floor(($unusedLeaveDays * $perDaySalary) + 0.0001) : 0;
+            $fullBonusThreshold = max(1, $dayCount - $allowedLeave);
+            $autoBonus = ($activeDays >= $fullBonusThreshold) ? 2000 : round((2000 / $dayCount) * $activeDays);
             $latePenaltyDays = $unapprovedLateCount > 3 ? ceil(($unapprovedLateCount - 3) / 3) : 0;
             $autoFine = round(($latePenaltyDays + $extraUnapprovedLeaves) * $perDaySalary);
-            $receivedBasic = floor($activeDays * $perDaySalary);
+            $receivedBasic = ($activeDays >= $dayCount)
+                ? round($basicSalary)
+                : floor(($activeDays * $perDaySalary) + 0.0001);
             $estimatedNet = max(0, round(($receivedBasic + $autoBonus + $overtimeAmount) - $autoFine));
 
             $company = $user->company_id ? Company::find($user->company_id) : null;

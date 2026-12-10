@@ -779,7 +779,9 @@ class EmployeeController extends Controller
         $questions = array_merge($globalIQ, $companyQuestions);
 
         $filterDate = $request->input('month_year', \Carbon\Carbon::now()->format('Y-m'));
-        $parsedDate = \Carbon\Carbon::parse($filterDate);
+        $parsedDate = preg_match('/^\d{4}-\d{2}$/', (string) $filterDate)
+            ? \Carbon\Carbon::createFromFormat('Y-m-d', $filterDate . '-01')->startOfDay()
+            : \Carbon\Carbon::parse($filterDate)->startOfMonth();
         $month = $parsedDate->month;
         $year = $parsedDate->year;
 
@@ -903,7 +905,7 @@ class EmployeeController extends Controller
             ->first();
 
         $basicSalary = (float) ($employee->basic_salary ?? 0);
-        $dayCount = 30;
+        $dayCount = $parsedDate->daysInMonth; // Auto 28, 29, 30, or 31 based on selected month
         $perDaySalary = $basicSalary > 0 ? ($basicSalary / $dayCount) : 0;
 
         $unapprovedLateCount = collect($completeAttendanceList)->filter(function($att) {
@@ -917,10 +919,11 @@ class EmployeeController extends Controller
         $activeDays = $presentCount + $lateCount + $countedLeaves;
 
         $unusedLeaveDays = max(0, $allowedLeave - $leaveCount);
-        $overtimeAmount = ($activeDays >= 15) ? floor($unusedLeaveDays * $perDaySalary) : 0;
+        $overtimeAmount = ($activeDays >= 15) ? floor(($unusedLeaveDays * $perDaySalary) + 0.0001) : 0;
 
         $baseAttendanceBonus = 2000;
-        $autoAttendanceBonus = ($activeDays >= 26) 
+        $fullBonusThreshold = max(1, $dayCount - $allowedLeave);
+        $autoAttendanceBonus = ($activeDays >= $fullBonusThreshold) 
             ? $baseAttendanceBonus 
             : round(($baseAttendanceBonus / $dayCount) * $activeDays);
 
@@ -930,7 +933,9 @@ class EmployeeController extends Controller
         }
         $autoAbsentAndLateFine = round(($latePenaltyDays + $extraUnapprovedLeaves) * $perDaySalary);
 
-        $receivedBasic = floor($activeDays * $perDaySalary);
+        $receivedBasic = ($activeDays >= $dayCount)
+            ? round($basicSalary)
+            : floor(($activeDays * $perDaySalary) + 0.0001);
         $netSalary = ($receivedBasic + $autoAttendanceBonus + $overtimeAmount) - $autoAbsentAndLateFine;
 
         $payroll = [
@@ -1051,6 +1056,10 @@ class EmployeeController extends Controller
             'net_salary'            => 'nullable|numeric',
         ]);
 
+        $defaultDayCount = preg_match('/^\d{4}-\d{2}$/', (string) $validated['month_year'])
+            ? \Carbon\Carbon::createFromFormat('Y-m-d', $validated['month_year'] . '-01')->daysInMonth
+            : \Carbon\Carbon::parse($validated['month_year'])->daysInMonth;
+
         \App\Models\Payroll::updateOrCreate(
             [
                 'user_id'    => $employee->id,
@@ -1059,7 +1068,7 @@ class EmployeeController extends Controller
             [
                 'company_id'            => $companyId,
                 'basic_salary'          => (float) ($employee->basic_salary ?? 0),
-                'day_count'             => (int) ($validated['day_count'] ?? 30),
+                'day_count'             => (int) ($validated['day_count'] ?? $defaultDayCount),
                 'active_days'           => (int) ($validated['active_days'] ?? 0),
                 'late_days'             => (int) ($validated['late_days'] ?? 0),
                 'leave_days'            => (int) ($validated['leave_days'] ?? 0),

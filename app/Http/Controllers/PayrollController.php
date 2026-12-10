@@ -40,10 +40,13 @@ class PayrollController extends Controller
         })->count();
 
         $basicSalary = $employee->basic_salary ?? 0;
-        $perDaySalary = $basicSalary > 0 ? ($basicSalary / 30) : 0;
+        $daysInMonth = Carbon::createFromDate($filterYear, $filterMonth, 1)->daysInMonth;
+        $perDaySalary = $basicSalary > 0 ? ($basicSalary / $daysInMonth) : 0;
 
-        // 🟢 ৩. মূল কারেকশন: যত দিন এসেছে, শুধু তত দিনের বেসিক স্যালারি পাবে!
-        $earnedBasicSalary = $totalWorkingDays * $perDaySalary;
+        // 🟢 ৩. মূল কারেকশন: মাসের আসল দিন (28/29/30/31) অনুযায়ী যত দিন এসেছে, তত দিনের বেসিক স্যালারি পাবে!
+        $earnedBasicSalary = $totalWorkingDays >= $daysInMonth
+            ? round($basicSalary, 2)
+            : ($totalWorkingDays * $perDaySalary);
 
         // ৪. ফাইন ডিডাকশন (লেটজনিত কারণে কাটা)
         $deductionDays = floor($unapprovedLateCount / 3); 
