@@ -100,11 +100,17 @@
                         </div>
                     </div>
 
-                    <div class="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-xs shrink-0 w-full lg:w-auto">
-                        <p class="text-[10px] uppercase tracking-wider text-blue-200 font-bold mb-1">Device Web Server URL</p>
-                        <div class="flex items-center gap-2">
+                    <div class="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-xs shrink-0 w-full lg:w-auto space-y-1.5">
+                        <p class="text-[10px] uppercase tracking-wider text-blue-200 font-bold">
+                            Device Web Server URL {{ wsConfig.is_live_server ? '(Live VPS)' : '(Local LAN)' }}
+                        </p>
+                        <div class="flex items-center justify-between gap-2">
                             <code class="font-mono text-sm font-bold text-emerald-300">{{ wsConfig.ws_url }}</code>
                             <button type="button" @click="copyText(wsConfig.ws_url, 'WebSocket URL copied!')" class="px-2 py-1 bg-white/15 hover:bg-white/25 rounded-lg text-[11px] font-bold">Copy</button>
+                        </div>
+                        <div v-if="wsConfig.wss_url && wsConfig.wss_url !== wsConfig.ws_url" class="flex items-center justify-between gap-2 pt-1 border-t border-white/10 text-[11px] text-blue-200">
+                            <span>TLS / SSL Mode: <code class="font-mono text-sky-300 font-semibold">{{ wsConfig.wss_url }}</code></span>
+                            <button type="button" @click="copyText(wsConfig.wss_url, 'WSS TLS URL copied!')" class="px-1.5 py-0.5 bg-white/10 hover:bg-white/20 rounded text-[10px] font-bold">Copy</button>
                         </div>
                     </div>
                 </div>
@@ -676,31 +682,43 @@
                 =========================================== -->
                 <div v-if="activeTab === 'guide'" class="p-6 space-y-5 text-sm">
                     <div class="bg-blue-50 border border-blue-100 rounded-2xl p-5">
-                        <h3 class="font-extrabold text-blue-900 text-base mb-2">Step-by-Step Setup (Fingerprint Machine → BluHRM)</h3>
+                        <h3 class="font-extrabold text-blue-900 text-base mb-2">Step-by-Step Setup (Tipsoi / Fingerprint Machine → Live VPS or Local PC)</h3>
                         <ol class="list-decimal list-inside space-y-3 text-blue-950/90 text-sm">
                             <li>
-                                <strong>Register your machine here:</strong> Go to the <strong>Devices</strong> tab, click <strong>+ Add Biometric Device</strong>, and enter your machine's <strong>Cloud ID</strong> (e.g. <code class="bg-white px-1.5 py-0.5 rounded font-mono">P4060645</code>).
+                                <strong>Register your machine here:</strong> Go to the <strong>Devices</strong> tab, click <strong>+ Add Biometric Device</strong>, and enter your machine's <strong>Cloud ID / Serial No</strong> (e.g. <code class="bg-white px-1.5 py-0.5 rounded font-mono">P4060645</code>).
                             </li>
                             <li>
                                 <strong>Map your employees:</strong> Go to the <strong>Employee Mapping</strong> tab and enter each employee's machine <strong>Enroll ID</strong> (the user ID number stored inside the fingerprint machine).
                             </li>
                             <li>
-                                <strong>Start the Biometric WebSocket Server on your PC / VPS:</strong>
-                                <div class="mt-2 bg-gray-900 text-emerald-300 p-3 rounded-xl font-mono text-xs flex items-center justify-between gap-2">
-                                    <span>{{ wsConfig.command }}</span>
-                                    <button type="button" @click="copyText(wsConfig.command, 'Command copied!')" class="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-sans font-bold">Copy</button>
+                                <strong>Keep the Biometric WebSocket Server running (Port {{ wsConfig.port || 7788 }}):</strong>
+                                <div class="mt-2 space-y-2">
+                                    <div>
+                                        <span class="text-xs font-bold text-blue-900 block mb-1">On Live Ubuntu / Linux VPS (Recommended with PM2 + Firewall open):</span>
+                                        <div class="bg-gray-900 text-emerald-300 p-3 rounded-xl font-mono text-xs flex items-center justify-between gap-2">
+                                            <span class="break-all">sudo ufw allow {{ wsConfig.port || 7788 }}/tcp && {{ wsConfig.pm2_command || 'pm2 start scripts/biometric-ws-server.mjs --name bluhrm-biometric && pm2 save' }}</span>
+                                            <button type="button" @click="copyText(`sudo ufw allow ${wsConfig.port || 7788}/tcp && ${wsConfig.pm2_command || 'pm2 start scripts/biometric-ws-server.mjs --name bluhrm-biometric && pm2 save'}`, 'VPS PM2 command copied!')" class="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-sans font-bold shrink-0">Copy</button>
+                                        </div>
+                                        <p class="text-[11px] text-blue-800 mt-1">
+                                            Note: Also allow inbound TCP port <code class="bg-white px-1 rounded font-mono font-bold">{{ wsConfig.port || 7788 }}</code> in your VPS provider panel (AWS / DigitalOcean / Hostinger / Contabo Security Group). Use your <strong>VPS Public IP</strong> directly instead of a Cloudflare-proxied domain, because Cloudflare blocks port {{ wsConfig.port || 7788 }}.
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <span class="text-xs font-bold text-blue-900 block mb-1">On Local PC / Manual Test:</span>
+                                        <div class="bg-gray-900 text-emerald-300 p-3 rounded-xl font-mono text-xs flex items-center justify-between gap-2">
+                                            <span>{{ wsConfig.command }}</span>
+                                            <button type="button" @click="copyText(wsConfig.command, 'Command copied!')" class="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-sans font-bold">Copy</button>
+                                        </div>
+                                    </div>
                                 </div>
-                                <p class="text-xs text-blue-800 mt-1.5">
-                                    (Make sure Laravel is running on <code class="bg-white px-1 rounded font-mono">http://127.0.0.1:8000</code>, or set <code class="bg-white px-1 rounded font-mono">BIOMETRIC_LARAVEL_URL</code> in <code class="bg-white px-1 rounded font-mono">.env</code> if running under XAMPP Apache e.g. <code class="bg-white px-1 rounded font-mono">http://localhost/Root%20HRM/public</code>.)
-                                </p>
                             </li>
                             <li>
-                                <strong>Configure the Fingerprint Device Menu:</strong>
+                                <strong>Configure the Tipsoi / Fingerprint Device Menu:</strong>
                                 <ul class="list-disc list-inside ml-5 mt-1.5 space-y-1 text-xs text-blue-900">
-                                    <li>Connect the machine to the same <strong>WiFi / LAN</strong> network.</li>
+                                    <li>Connect the machine to WiFi or Ethernet with internet access (make sure DNS &amp; Gateway are valid).</li>
                                     <li>Set <strong>Server / Client Mode</strong> = <code class="bg-white px-1.5 py-0.5 rounded font-mono font-bold">WebSocket</code></li>
-                                    <li>Set <strong>Web Server URL</strong> = <code class="bg-white px-1.5 py-0.5 rounded font-mono font-bold">{{ wsConfig.ws_url }}</code></li>
-                                    <li>Save & reboot the machine. Within seconds it will connect and turn <strong>Online</strong> here!</li>
+                                    <li>Set <strong>Web Server URL</strong> = <code class="bg-white px-1.5 py-0.5 rounded font-mono font-bold">{{ wsConfig.ws_url }}</code> (or <code class="bg-white px-1.5 py-0.5 rounded font-mono">{{ wsConfig.wss_url }}</code> if SSL/TLS is enabled on the device, or Server IP <code class="bg-white px-1.5 py-0.5 rounded font-mono font-bold">{{ wsConfig.host }}</code> &amp; Port <code class="bg-white px-1.5 py-0.5 rounded font-mono font-bold">{{ wsConfig.port || 7788 }}</code>).</li>
+                                    <li>Save &amp; reboot the machine. Within seconds it will connect and show <strong>Online</strong> here!</li>
                                 </ul>
                             </li>
                         </ol>

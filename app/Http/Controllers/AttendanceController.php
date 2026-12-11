@@ -483,7 +483,12 @@ class AttendanceController extends Controller
                 $params['--date'] =$request->input('date');
             }
 
-            \Illuminate\Support\Facades\Artisan::call('tipsoi:sync-attendance', $params);$output = trim(\Illuminate\Support\Facades\Artisan::output());
+            $exitCode = \Illuminate\Support\Facades\Artisan::call('tipsoi:sync-attendance', $params);
+            $output = trim(\Illuminate\Support\Facades\Artisan::output());
+
+            if ($exitCode !== 0) {
+                return back()->with('error', $output ?: 'Tipsoi Cloud API sync failed. Set TIPSOI_API_TOKEN in .env or use Direct Biometric WebSocket.');
+            }
 
             return back()->with('success', $output ?: 'Tipsoi machine attendance synced successfully!');
         } catch (\Exception $e) {             \Illuminate\Support\Facades\Log::error('Manual Tipsoi Sync Failed: ' .$e->getMessage());

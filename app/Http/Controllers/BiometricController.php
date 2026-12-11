@@ -59,9 +59,6 @@ class BiometricController extends Controller
             ? Company::orderBy('name')->get(['id', 'name'])
             : Company::where('id', $companyId)->get(['id', 'name']);
 
-        $wsPort = (int) env('BIOMETRIC_WS_PORT', 7788);
-        $localIp = $this->detectLanIp();
-
         return Inertia::render('Admin/Biometric/Index', [
             'devices' => $devices,
             'logs' => $logs,
@@ -69,12 +66,7 @@ class BiometricController extends Controller
             'companies' => $companies,
             'activeCompanyId' => $companyId ? (int) $companyId : null,
             'isGlobalMode' => $isSuperAdminGlobal,
-            'wsConfig' => [
-                'port' => $wsPort,
-                'lan_ip' => $localIp,
-                'ws_url' => "ws://{$localIp}:{$wsPort}",
-                'command' => 'npm run biometric-server',
-            ],
+            'wsConfig' => $this->buildWsConfig($request),
             'telegramConfig' => $this->telegram->getSettings(),
         ]);
     }
@@ -341,25 +333,111 @@ class BiometricController extends Controller
         }
     }
 
-    protected function detectLanIp(): string
+    protected function buildWsConfig(Request $request): array
     {
-        $host = gethostname();
-        if ($host) {
-            $ips = gethostbynamel($host);
-            if (is_array($ips)) {
-                foreach ($ips as $ip) {
-                    if ($ip !== '127.0.0.1' && str_starts_with($ip, '192.168.')) {
-                        return $ip;
+        $wsPort = (int) (config('services.biometric.ws_port') ?: 7788);
+        $configuredPublicUrl = trim((string) config('services.biometric.ws_public_url', ''));
+        ['public_ip' => $publicIp, 'lan_ip' => $lanIp] = $this->detectServerIps();
+
+        $requestHost = trim((string) $request->getHost());
+        $isLocalRequest = in_array(strtolower($requestHost), ['localhost', '127.0.0.1', '::1', ''], true);
+
+        if ($configuredPublicUrl !== '') {
+            $wsUrl = $configuredPublicUrl;
+            $wssUrl = preg_replace('/^ws:\/\//i', 'wss://', $configuredPublicUrl);
+            $recommendedHost = parse_url($configuredPublicUrl, PHP_URL_HOST) ?: ($publicIp ?: $requestHost ?: $lanIp);
+        } elseif (! $isLocalRequest) {
+            // On a VPS, prefer direct Public IPv4 if detected (bypasses Cloudflare proxy restrictions on port 7788)
+            $recommendedHost = $publicIp ?: $requestHost;
+            $wsUrl = "ws://{$recommendedHost}:{$wsPort}";
+            $wssUrl = "wss://{$recommendedHost}:{$wsPort}";
+        } else {
+            $recommendedHost = $lanIp;
+            $wsUrl = "ws://{$lanIp}:{$wsPort}";
+            $wssUrl = "wss://{$lanIp}:{$wsPort}";
+        }
+
+        return [
+            'port' => $wsPort,
+            'host' => $recommendedHost,
+            'public_ip' => $publicIp,
+            'lan_ip' => $lanIp,
+            'is_live_server' => ! $isLocalRequest,
+            'ws_url' => $wsUrl,
+            'wss_url' => $wssUrl,
+            'domain_ws_url' => (! $isLocalRequest && $requestHost && $requestHost !== $recommendedHost)
+                ? "ws://{$requestHost}:{$wsPort}"
+                : null,
+            'command' => 'npm run biometric-server',
+            'pm2_command' => 'pm2 start scripts/biometric-ws-server.mjs --name bluhrm-biometric && pm2 save',
+        ];
+    }
+
+    protected function detectServerIps(): array
+    {
+        $publicIps = [];
+        $lanIps = [];
+
+        if (function_exists('net_get_interfaces')) {
+            $interfaces = @net_get_interfaces();
+            if (is_array($interfaces)) {
+                foreach ($interfaces as $name => $iface) {
+                    $lowerName = strtolower((string) $name);
+                    if (str_starts_with($lowerName, 'lo') || str_starts_with($lowerName, 'docker') || str_starts_with($lowerName, 'br-') || str_starts_with($lowerName, 'veth')) {
+                        continue;
                     }
-                }
-                foreach ($ips as $ip) {
-                    if ($ip !== '127.0.0.1') {
-                        return $ip;
+                    foreach ($iface['unicast'] ?? [] as $uni) {
+                        $addr = $uni['address'] ?? '';
+                        if (! filter_var($addr, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                            continue;
+                        }
+                        if ($addr === '127.0.0.1' || str_starts_with($addr, '127.') || str_starts_with($addr, '169.254.')) {
+                            continue;
+                        }
+                        if (filter_var($addr, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                            $publicIps[] = $addr;
+                        } else {
+                            $lanIps[] = $addr;
+                        }
                     }
                 }
             }
         }
 
-        return '127.0.0.1';
+        $host = gethostname();
+        if ($host) {
+            $ips = @gethostbynamel($host);
+            if (is_array($ips)) {
+                foreach ($ips as $addr) {
+                    if (! filter_var($addr, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                        continue;
+                    }
+                    if (str_starts_with($addr, '127.') || str_starts_with($addr, '169.254.')) {
+                        continue;
+                    }
+                    if (filter_var($addr, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                        $publicIps[] = $addr;
+                    } else {
+                        $lanIps[] = $addr;
+                    }
+                }
+            }
+        }
+
+        $preferredLan = '127.0.0.1';
+        foreach ($lanIps as $ip) {
+            if (str_starts_with($ip, '192.168.')) {
+                $preferredLan = $ip;
+                break;
+            }
+        }
+        if ($preferredLan === '127.0.0.1' && ! empty($lanIps)) {
+            $preferredLan = $lanIps[0];
+        }
+
+        return [
+            'public_ip' => $publicIps[0] ?? null,
+            'lan_ip' => $preferredLan,
+        ];
     }
 }

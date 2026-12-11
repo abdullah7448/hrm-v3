@@ -12,12 +12,17 @@ class BiometricAttendanceService
 {
     public static function expectedSecret(): string
     {
-        $configured = (string) env('BIOMETRIC_WS_SECRET', '');
+        $configured = trim((string) config('services.biometric.ws_secret', ''));
         if ($configured !== '') {
             return $configured;
         }
 
-        return hash('sha256', (string) config('app.key', 'bluhrm-biometric'));
+        $appKey = trim((string) config('app.key', ''));
+        if ($appKey === '') {
+            $appKey = 'bluhrm-biometric';
+        }
+
+        return hash('sha256', $appKey);
     }
 
     public function findDevice(?string $cloudId, ?string $sn = null): ?BiometricDevice
@@ -56,6 +61,25 @@ class BiometricAttendanceService
                 'total_users_on_device' => isset($devInfo['useduser']) ? (int) $devInfo['useduser'] : $device->total_users_on_device,
                 'total_logs_on_device' => isset($devInfo['usedlog']) ? (int) $devInfo['usedlog'] : $device->total_logs_on_device,
                 'meta' => ! empty($devInfo) ? $devInfo : $device->meta,
+            ]);
+        } elseif (($cloudId !== '' || $sn !== '') && ! BiometricLog::where('cloud_id', $cloudId ?: $sn)
+            ->where('status', 'unregistered_device')
+            ->where('created_at', '>=', now()->subMinutes(30))
+            ->exists()
+        ) {
+            $detectedId = $cloudId ?: $sn;
+            $modelLabel = $devInfo['modelname'] ?? 'Biometric';
+            BiometricLog::create([
+                'company_id' => null,
+                'biometric_device_id' => null,
+                'cloud_id' => $detectedId,
+                'enroll_id' => 'DEVICE',
+                'punch_time' => now(),
+                'verify_mode' => 'handshake',
+                'in_out_mode' => 'auto',
+                'status' => 'unregistered_device',
+                'message' => "{$modelLabel} device connected with Cloud ID / SN '{$detectedId}'. Add this Cloud ID in the Devices tab to accept punches.",
+                'raw_payload' => json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
             ]);
         }
 

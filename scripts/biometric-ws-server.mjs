@@ -47,17 +47,36 @@ const fileEnv = loadEnvFile(path.join(projectRoot, '.env'));
 const getEnv = (key, fallback = '') => process.env[key] ?? fileEnv[key] ?? fallback;
 
 const WS_PORT = Number(getEnv('BIOMETRIC_WS_PORT', '7788')) || 7788;
-const WS_HOST = getEnv('BIOMETRIC_WS_HOST', '0.0.0.0');
-const CONFIGURED_LARAVEL_URL = getEnv('BIOMETRIC_LARAVEL_URL', '').replace(/\/+$/, '');
-const APP_KEY = getEnv('APP_KEY', 'bluhrm-biometric');
-const BIOMETRIC_SECRET = getEnv('BIOMETRIC_WS_SECRET', '') || crypto.createHash('sha256').update(APP_KEY).digest('hex');
+const WS_HOST = getEnv('BIOMETRIC_WS_HOST', '0.0.0.0').trim() || '0.0.0.0';
+const CONFIGURED_LARAVEL_URL = getEnv('BIOMETRIC_LARAVEL_URL', '').trim().replace(/\/+$/, '');
+const CONFIGURED_APP_URL = getEnv('APP_URL', '').trim().replace(/\/+$/, '');
+const APP_KEY = getEnv('APP_KEY', '').trim() || 'bluhrm-biometric';
+const BIOMETRIC_SECRET = getEnv('BIOMETRIC_WS_SECRET', '').trim() || crypto.createHash('sha256').update(APP_KEY).digest('hex');
+
+let appUrlHostHeader = '';
+try {
+    if (CONFIGURED_APP_URL) {
+        const parsedAppUrl = new URL(CONFIGURED_APP_URL);
+        if (!['localhost', '127.0.0.1', '::1'].includes(parsedAppUrl.hostname.toLowerCase())) {
+            appUrlHostHeader = parsedAppUrl.host;
+        }
+    }
+} catch {
+    // Ignore invalid APP_URL
+}
+
+const isNonLocalAppUrl = Boolean(appUrlHostHeader);
 
 const LARAVEL_CANDIDATES = Array.from(new Set([
     CONFIGURED_LARAVEL_URL,
+    isNonLocalAppUrl ? CONFIGURED_APP_URL : '',
     'http://127.0.0.1:8000',
+    'http://127.0.0.1',
+    !isNonLocalAppUrl ? CONFIGURED_APP_URL : '',
+    'http://127.0.0.1/my-hrm/public',
+    'http://localhost/my-hrm/public',
     'http://127.0.0.1/Root%20HRM/public',
     'http://localhost/Root%20HRM/public',
-    'http://127.0.0.1',
 ].filter(Boolean)));
 
 let activeLaravelUrl = LARAVEL_CANDIDATES[0] || 'http://127.0.0.1:8000';
@@ -66,11 +85,21 @@ const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const connectedDevices = new Map();
 const peerIpByLocalPort = new Map();
 
-function resolveRemoteIp(socket) {
+function resolveRemoteIp(socket, headers = null) {
     if (socket?.remotePort && peerIpByLocalPort.has(socket.remotePort)) {
         return peerIpByLocalPort.get(socket.remotePort);
     }
-    return (socket?.remoteAddress || '').replace(/^::ffff:/, '');
+    const rawIp = (socket?.remoteAddress || '').replace(/^::ffff:/, '');
+    if ((rawIp === '127.0.0.1' || rawIp === '::1' || rawIp === '') && headers) {
+        const xff = headers['x-forwarded-for'];
+        if (xff) {
+            return String(xff).split(',')[0].trim();
+        }
+        if (headers['x-real-ip']) {
+            return String(headers['x-real-ip']).trim();
+        }
+    }
+    return rawIp;
 }
 
 function nowCloudTime() {
@@ -113,9 +142,18 @@ function loadTlsCredentials() {
         const lanIp = getLanIps()[0] || '127.0.0.1';
         try {
             execFileSync('php', [path.join(__dirname, 'generate-biometric-cert.php'), lanIp], { stdio: 'ignore' });
-        } catch (err) {
-            logLine('[TLS WARN] Could not auto-generate cert:', err.message);
-            return null;
+        } catch (phpErr) {
+            try {
+                fs.mkdirSync(path.dirname(useCert), { recursive: true });
+                execFileSync('openssl', [
+                    'req', '-x509', '-newkey', 'rsa:2048', '-nodes',
+                    '-keyout', useKey, '-out', useCert,
+                    '-days', '3650', '-subj', `/CN=${lanIp}`,
+                ], { stdio: 'ignore' });
+            } catch (osslErr) {
+                logLine('[TLS WARN] Could not auto-generate cert:', phpErr.message, '|', osslErr.message);
+                return null;
+            }
         }
     }
 
@@ -207,8 +245,8 @@ function buildXmlPunchTime(xml) {
 async function handleXmlMessage(socket, meta, rawText) {
     const requestType = getXmlTag(rawText, 'Request');
     const eventType = getXmlTag(rawText, 'Event');
-    const serialNo = getXmlTag(rawText, 'DeviceSerialNo') || meta.sn || '';
-    const cloudId = getXmlTag(rawText, 'CloudId') || serialNo || meta.cloudid || '';
+    const serialNo = getXmlTag(rawText, 'DeviceSerialNo') || getXmlTag(rawText, 'SerialNo') || getXmlTag(rawText, 'SN') || meta.sn || '';
+    const cloudId = getXmlTag(rawText, 'CloudId') || getXmlTag(rawText, 'DeviceUID') || serialNo || meta.cloudid || '';
     const terminalType = getXmlTag(rawText, 'TerminalType');
     const productName = getXmlTag(rawText, 'ProductName');
     const transId = getXmlTag(rawText, 'TransID');
@@ -315,10 +353,50 @@ async function handleXmlMessage(socket, meta, rawText) {
     }
 }
 
+function buildLoopbackHeaders(base, extraHeaders = {}) {
+    const headers = { ...extraHeaders };
+    if (appUrlHostHeader && /^http:\/\/127\.0\.0\.1(?::80)?$/i.test(base)) {
+        headers['Host'] = appUrlHostHeader;
+        if (CONFIGURED_APP_URL.toLowerCase().startsWith('https://')) {
+            headers['X-Forwarded-Proto'] = 'https';
+        }
+    }
+    return headers;
+}
+
+async function fetchFollowPost(initialUrl, options, maxRedirects = 3) {
+    let currentUrl = initialUrl;
+    let currentHeaders = { ...(options.headers || {}) };
+
+    for (let hop = 0; hop <= maxRedirects; hop++) {
+        const res = await fetch(currentUrl, {
+            ...options,
+            headers: currentHeaders,
+            redirect: 'manual',
+        });
+
+        if ([301, 302, 303, 307, 308].includes(res.status)) {
+            const loc = res.headers.get('location');
+            if (!loc) return res;
+            currentUrl = new URL(loc, currentUrl).toString();
+            // Drop manual Host override when redirected to an external URL
+            delete currentHeaders['Host'];
+            continue;
+        }
+
+        return res;
+    }
+
+    return fetch(currentUrl, options);
+}
+
 async function detectReachableLaravelUrl() {
     for (const base of LARAVEL_CANDIDATES) {
         try {
-            const res = await fetch(`${base}/up`, { method: 'GET' });
+            const res = await fetchFollowPost(`${base}/up`, {
+                method: 'GET',
+                headers: buildLoopbackHeaders(base, { 'Accept': 'text/html,application/json' }),
+            });
             if (res.ok) {
                 activeLaravelUrl = base;
                 return base;
@@ -332,17 +410,18 @@ async function detectReachableLaravelUrl() {
 
 async function postToLaravel(endpoint, payload) {
     const tryOrder = [activeLaravelUrl, ...LARAVEL_CANDIDATES.filter((u) => u !== activeLaravelUrl)];
+    let lastFailure = null;
 
     for (const base of tryOrder) {
         const url = `${base}${endpoint}`;
         try {
-            const res = await fetch(url, {
+            const res = await fetchFollowPost(url, {
                 method: 'POST',
-                headers: {
+                headers: buildLoopbackHeaders(base, {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
                     'X-BIOMETRIC-SECRET': BIOMETRIC_SECRET,
-                },
+                }),
                 body: JSON.stringify(payload),
             });
             const text = await res.text();
@@ -353,24 +432,29 @@ async function postToLaravel(endpoint, payload) {
                 // Non-JSON response
             }
 
-            if (res.ok) {
+            if (res.ok && json && typeof json === 'object') {
                 activeLaravelUrl = base;
                 return { ok: true, status: res.status, json, text };
             }
 
-            if (res.status === 404) {
-                continue;
-            }
+            lastFailure = { status: res.status, url, text, json };
 
-            logLine(`[Laravel ${res.status}]`, url, text.slice(0, 300));
-            return { ok: false, status: res.status, json, text };
-        } catch {
-            // try next candidate
+            // 401 means we reached Laravel BiometricWebhookController, but secret mismatched
+            if (res.status === 401 && json && json.message) {
+                logLine(`[Laravel 401 Unauthorized]`, url, json.message, '(Check APP_KEY / BIOMETRIC_WS_SECRET & php artisan config:clear)');
+                return { ok: false, status: res.status, json, text };
+            }
+        } catch (err) {
+            lastFailure = { status: 0, url, text: err.message, json: null };
         }
     }
 
-    logLine('[Laravel Unreachable]', `Tried: ${tryOrder.join(', ')}`);
-    return { ok: false, status: 0, json: null, error: 'Laravel unreachable' };
+    if (lastFailure) {
+        logLine(`[Laravel Error ${lastFailure.status}]`, lastFailure.url, String(lastFailure.text || '').slice(0, 300));
+    } else {
+        logLine('[Laravel Unreachable]', `Tried: ${tryOrder.join(', ')}`);
+    }
+    return { ok: false, status: lastFailure?.status || 0, json: lastFailure?.json || null, error: 'Laravel unreachable' };
 }
 
 async function handleDeviceMessage(socket, meta, rawText) {
@@ -474,7 +558,7 @@ async function handleDeviceMessage(socket, meta, rawText) {
 }
 
 function handleHttpRequest(req, res) {
-    const remoteIp = resolveRemoteIp(req.socket);
+    const remoteIp = resolveRemoteIp(req.socket, req.headers);
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
     req.on('end', async () => {
@@ -518,9 +602,12 @@ function handleHttpRequest(req, res) {
 }
 
 function handleWsUpgrade(req, socket, head) {
-    const remoteIp = resolveRemoteIp(req.socket);
+    const remoteIp = resolveRemoteIp(req.socket, req.headers);
     const isTls = Boolean(req.socket.encrypted);
     logLine(`[${isTls ? 'WSS' : 'WS'} UPGRADE] ${remoteIp} url=${req.url || '/'} headers=${JSON.stringify(req.headers)}`);
+
+    socket.setNoDelay(true);
+    socket.setKeepAlive(true, 15000);
 
     const key = req.headers['sec-websocket-key'];
     if (!key) {
@@ -547,7 +634,23 @@ function handleWsUpgrade(req, socket, head) {
 
     socket.write(responseHeaders.join('\r\n') + '\r\n\r\n');
 
-    const meta = { remoteIp, cloudid: '', sn: '' };
+    let initialCloudId = '';
+    let initialSn = '';
+    try {
+        const parsedReqUrl = new URL(req.url || '/', 'http://localhost');
+        initialSn = (parsedReqUrl.searchParams.get('sn') || parsedReqUrl.searchParams.get('serial') || '').trim();
+        initialCloudId = (
+            parsedReqUrl.searchParams.get('cloudid') ||
+            parsedReqUrl.searchParams.get('cloud_id') ||
+            parsedReqUrl.searchParams.get('dev_id') ||
+            parsedReqUrl.searchParams.get('device_id') ||
+            initialSn
+        ).trim();
+    } catch {
+        // Ignore malformed URL
+    }
+
+    const meta = { remoteIp, cloudid: initialCloudId, sn: initialSn };
 
     const pingInterval = setInterval(() => {
         if (!socket.destroyed) {
@@ -651,11 +754,20 @@ httpServer.on('clientError', (err, socket) => {
 
 let httpsServer = null;
 if (tlsCreds) {
-    httpsServer = https.createServer({
-        key: tlsCreds.key,
-        cert: tlsCreds.cert,
-        minVersion: 'TLSv1',
-    }, handleHttpRequest);
+    try {
+        httpsServer = https.createServer({
+            key: tlsCreds.key,
+            cert: tlsCreds.cert,
+            minVersion: 'TLSv1',
+            ciphers: 'DEFAULT:@SECLEVEL=0',
+        }, handleHttpRequest);
+    } catch {
+        httpsServer = https.createServer({
+            key: tlsCreds.key,
+            cert: tlsCreds.cert,
+            minVersion: 'TLSv1',
+        }, handleHttpRequest);
+    }
     httpsServer.on('upgrade', handleWsUpgrade);
     httpsServer.on('tlsClientError', (err, tlsSocket) => {
         const remoteIp = (tlsSocket?.remoteAddress || '').replace(/^::ffff:/, '');
@@ -675,16 +787,22 @@ let internalHttpsPort = 0;
 function startMultiplexer() {
     const tcpServer = net.createServer((clientSocket) => {
         const realRemoteIp = (clientSocket.remoteAddress || '').replace(/^::ffff:/, '');
+        clientSocket.setNoDelay(true);
+        clientSocket.setKeepAlive(true, 15000);
 
         clientSocket.once('data', (firstChunk) => {
+            // Pause incoming WAN packets while connecting internal loopback socket so no fragmented packets are dropped
+            clientSocket.pause();
             const isTlsHandshake = firstChunk.length > 0 && firstChunk[0] === 0x16;
             const targetPort = (isTlsHandshake && internalHttpsPort) ? internalHttpsPort : internalHttpPort;
 
             const upstream = net.connect({ host: '127.0.0.1', port: targetPort }, () => {
+                upstream.setNoDelay(true);
                 peerIpByLocalPort.set(upstream.localPort, realRemoteIp);
                 upstream.write(firstChunk);
                 clientSocket.pipe(upstream);
                 upstream.pipe(clientSocket);
+                clientSocket.resume();
             });
 
             const cleanup = () => {

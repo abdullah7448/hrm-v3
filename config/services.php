@@ -36,8 +36,16 @@ return [
     ],
 
     'tipsoi' => [
-    'base_url'  => env('TIPSOI_BASE_URL', 'https://api-inovace360.com/api/v1'),
-    'api_token' => env('TIPSOI_API_TOKEN', ''),
+        'base_url'  => env('TIPSOI_BASE_URL', 'https://api-inovace360.com/api/v1'),
+        'api_token' => env('TIPSOI_API_TOKEN', ''),
+    ],
+
+    'biometric' => [
+        'ws_port'       => (int) env('BIOMETRIC_WS_PORT', 7788),
+        'ws_host'       => env('BIOMETRIC_WS_HOST', '0.0.0.0'),
+        'ws_public_url' => env('BIOMETRIC_WS_PUBLIC_URL', ''),
+        'ws_secret'     => env('BIOMETRIC_WS_SECRET', ''),
+        'laravel_url'   => env('BIOMETRIC_LARAVEL_URL', ''),
     ],
 
 ];

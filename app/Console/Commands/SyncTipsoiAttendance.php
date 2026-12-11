@@ -18,9 +18,9 @@ class SyncTipsoiAttendance extends Command
 
     public function handle()
     {
-        // Config othoba .env theke Base URL (e.g. https://api-inovace360.com/api/v1) ebong Token neya
-        $apiUrl = rtrim(config('services.tipsoi.base_url') ?: env('TIPSOI_BASE_URL', 'https://api-inovace360.com/api/v1'), '/');
-        $apiToken = config('services.tipsoi.api_token') ?: env('TIPSOI_API_TOKEN');
+        // Config theke Base URL (e.g. https://api-inovace360.com/api/v1) ebong Token neya (config:cache safe)
+        $apiUrl = rtrim((string) (config('services.tipsoi.base_url') ?: 'https://api-inovace360.com/api/v1'), '/');
+        $apiToken = trim((string) config('services.tipsoi.api_token', ''));
 
         if (!$apiUrl || !$apiToken) {
             $this->error('Tipsoi Base URL or API Token is missing in .env / config.');
