@@ -193,8 +193,12 @@ class TelegramAttendanceService
                     if (! is_array($chat) || ! isset($chat['id'])) {
                         continue;
                     }
-                    $id = (string) $chat['id'];
                     $type = (string) ($chat['type'] ?? 'unknown');
+                    // Only detect actual groups / supergroups / channels — never personal DMs
+                    if (! in_array($type, ['group', 'supergroup', 'channel'], true)) {
+                        continue;
+                    }
+                    $id = (string) $chat['id'];
                     $title = $chat['title']
                         ?? trim(($chat['first_name'] ?? '') . ' ' . ($chat['last_name'] ?? ''))
                         ?: ($chat['username'] ?? $id);
