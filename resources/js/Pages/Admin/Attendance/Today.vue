@@ -203,6 +203,11 @@
                                                 {{ emp.name }}
                                             </Link>
                                             <p class="text-xs text-gray-500">{{ emp.email }}</p>
+                                            <div v-if="emp.shift_name" class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
+                                                <span>{{ emp.shift_name }}</span>
+                                                <span class="text-indigo-400">·</span>
+                                                <span class="font-mono">{{ formatTime12h(emp.shift_in_time) }}–{{ formatTime12h(emp.shift_out_time) }}</span>
+                                            </div>
                                         </div>
                                     </div>
                                 </td>
@@ -214,8 +219,36 @@
                                     <span v-else-if="emp.status === 'leave'" class="px-2.5 py-1 bg-sky-100 text-sky-700 text-xs font-bold rounded-full capitalize">On Leave</span>
                                     <span v-else class="px-2.5 py-1 bg-rose-100 text-rose-700 text-xs font-bold rounded-full capitalize">Absent</span>
                                 </td>
-                                <td class="p-4 text-xs text-gray-700 font-mono whitespace-nowrap">{{ formatTime12h(emp.check_in) }}</td>
-                                <td class="p-4 text-xs text-gray-700 font-mono whitespace-nowrap">{{ formatTime12h(emp.check_out) }}</td>
+                                <td class="p-4 whitespace-nowrap">
+                                    <div class="text-xs text-gray-800 font-mono font-bold">{{ formatTime12h(emp.check_in) }}</div>
+                                    <div v-if="emp.shift_in_time" class="text-[11px] text-gray-400 mt-0.5">
+                                        Shift In: <span class="font-mono">{{ formatTime12h(emp.shift_in_time) }}</span>
+                                    </div>
+                                    <span
+                                        v-if="emp.check_in && emp.late_minutes > 0"
+                                        class="mt-1 inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold"
+                                    >
+                                        +{{ formatMinutesShort(emp.late_minutes) }} late
+                                    </span>
+                                </td>
+                                <td class="p-4 whitespace-nowrap">
+                                    <div class="text-xs text-gray-800 font-mono font-bold">{{ formatTime12h(emp.check_out) }}</div>
+                                    <div v-if="emp.shift_out_time" class="text-[11px] text-gray-400 mt-0.5">
+                                        Shift Out: <span class="font-mono">{{ formatTime12h(emp.shift_out_time) }}</span>
+                                    </div>
+                                    <span
+                                        v-if="emp.out_status === 'early_out' && emp.early_out_minutes > 0"
+                                        class="mt-1 inline-block px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold"
+                                    >
+                                        Early Out (-{{ formatMinutesShort(emp.early_out_minutes) }})
+                                    </span>
+                                    <span
+                                        v-else-if="emp.out_status === 'overtime' && emp.overtime_minutes > 0"
+                                        class="mt-1 inline-block px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-bold"
+                                    >
+                                        Overtime (+{{ formatMinutesShort(emp.overtime_minutes) }})
+                                    </span>
+                                </td>
 
                                 <td class="p-4 text-sm text-gray-600">
                                     <div v-if="emp.ip_address" class="text-xs font-mono text-gray-500 mb-1">
@@ -259,7 +292,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { usePage, Link, router } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { swalConfirm, swalSuccess, swalError, swalWarning } from '@/utils/swal';
-import { formatTime12h } from '@/utils/time';
+import { formatTime12h, formatMinutesShort } from '@/utils/time';
 import { useTipsoiAutoSync } from '@/composables/useTipsoiAutoSync';
 
 const page = usePage();

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Attendance;
 use App\Models\BiometricDevice;
 use App\Models\BiometricLog;
+use App\Models\Shift;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -172,7 +173,7 @@ class TipsoiSyncService
                         continue;
                     }
 
-                    $user = User::where('tipsoi_identifier', $personIdentifier)->first();
+                    $user = User::with('shift')->where('tipsoi_identifier', $personIdentifier)->first();
                     if (! $user) {
                         continue;
                     }
@@ -186,11 +187,6 @@ class TipsoiSyncService
                     $date = $loggedDateTime->format('Y-m-d');
                     $time = $loggedDateTime->format('H:i:s');
 
-                    $shiftStartTime = $user->shift_type === 'evening'
-                        ? Carbon::parse($date)->setHour(14)->setMinute(0)->setSecond(0)
-                        : Carbon::parse($date)->setHour(9)->setMinute(0)->setSecond(0);
-
-                    $graceTime = (clone $shiftStartTime)->addMinutes(10);
                     $punchDateTime = Carbon::parse($date . ' ' . $time);
 
                     $deviceId = $log['device_identifier'] ?? ($log['device identifier'] ?? null);
@@ -204,7 +200,7 @@ class TipsoiSyncService
                     $changeType = null;
 
                     if (! $attendance) {
-                        $status = $punchDateTime->greaterThan($graceTime) ? 'late' : 'present';
+                        $status = Shift::determineCheckInStatus($user, $punchDateTime, $date);
 
                         $attendance = Attendance::create([
                             'user_id' => $user->id,
@@ -223,7 +219,7 @@ class TipsoiSyncService
                         $existingCheckIn = Carbon::parse($attendance->date . ' ' . $attendance->check_in);
 
                         if ($punchDateTime->lt($existingCheckIn)) {
-                            $newStatus = $punchDateTime->greaterThan($graceTime) ? 'late' : 'present';
+                            $newStatus = Shift::determineCheckInStatus($user, $punchDateTime, $date);
 
                             $updateData = [
                                 'check_in' => $time,

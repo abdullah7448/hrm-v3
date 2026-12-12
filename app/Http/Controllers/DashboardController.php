@@ -259,6 +259,8 @@ class DashboardController extends Controller
             $estimatedNet = max(0, round(($receivedBasic + $autoBonus + $overtimeAmount) - $autoFine));
 
             $company = $user->company_id ? Company::find($user->company_id) : null;
+            $user->load('shift');
+            $shiftSchedule = $user->resolveShiftSchedule();
 
             $employeeDashboard = [
                 'profile' => [
@@ -269,6 +271,7 @@ class DashboardController extends Controller
                     'designation' => $user->designation ?: 'Employee',
                     'department' => $user->department ?: 'General',
                     'shift_type' => $user->shift_type ?: 'morning',
+                    'shift' => $shiftSchedule,
                     'joining_date' => $user->joining_date,
                     'company_name' => $company?->name,
                     'photo_url' => $user->photo ? '/storage/' . ltrim($user->photo, '/') : null,

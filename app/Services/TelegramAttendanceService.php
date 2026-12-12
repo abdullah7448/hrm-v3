@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Company;
 use App\Models\SystemSetting;
 use App\Models\User;
 use Carbon\Carbon;
@@ -10,32 +11,42 @@ use Illuminate\Support\Facades\Log;
 
 class TelegramAttendanceService
 {
-    public const DEFAULT_INVITE_URL = 'https://t.me/+cUWlS0dmWRJlYjg9';
-
-    public function getSettings(): array
+    /**
+     * One shared bot (global) posts into many groups; each company owns exactly
+     * one group, stored on the companies table. A punch is only ever posted to
+     * the punching employee's own company group — there is no global fallback.
+     */
+    public function getBotToken(): string
     {
-        $enabledRaw = SystemSetting::getValue('telegram_enabled');
-        $botToken = SystemSetting::getValue('telegram_bot_token', (string) env('TELEGRAM_BOT_TOKEN', ''));
-        $chatId = SystemSetting::getValue('telegram_chat_id', (string) env('TELEGRAM_CHAT_ID', ''));
-        $inviteUrl = SystemSetting::getValue('telegram_group_invite_url', self::DEFAULT_INVITE_URL);
+        return trim((string) SystemSetting::getValue('telegram_bot_token', (string) env('TELEGRAM_BOT_TOKEN', '')));
+    }
 
+    public function saveBotToken(string $token): void
+    {
+        SystemSetting::setValue('telegram_bot_token', trim($token));
+    }
+
+    public function getCompanySettings(Company $company): array
+    {
         return [
-            'enabled' => $enabledRaw === null ? ($botToken !== '' && $chatId !== '') : ($enabledRaw === '1'),
-            'bot_token' => (string) ($botToken ?? ''),
-            'chat_id' => (string) ($chatId ?? ''),
-            'group_invite_url' => (string) ($inviteUrl ?: self::DEFAULT_INVITE_URL),
+            'company_id' => $company->id,
+            'company_name' => $company->name,
+            'enabled' => (bool) $company->telegram_enabled,
+            'chat_id' => (string) ($company->telegram_chat_id ?? ''),
+            'group_invite_url' => (string) ($company->telegram_group_invite_url ?? ''),
         ];
     }
 
-    public function saveSettings(array $data): void
+    public function saveCompanySettings(Company $company, array $data): void
     {
-        SystemSetting::setValue('telegram_enabled', ! empty($data['enabled']) ? '1' : '0');
-        SystemSetting::setValue('telegram_bot_token', trim((string) ($data['bot_token'] ?? '')));
-        SystemSetting::setValue('telegram_chat_id', trim((string) ($data['chat_id'] ?? '')));
-        SystemSetting::setValue(
-            'telegram_group_invite_url',
-            trim((string) ($data['group_invite_url'] ?? '')) ?: self::DEFAULT_INVITE_URL
-        );
+        $chatId = trim((string) ($data['chat_id'] ?? ''));
+        $inviteUrl = trim((string) ($data['group_invite_url'] ?? ''));
+
+        $company->forceFill([
+            'telegram_enabled' => ! empty($data['enabled']),
+            'telegram_chat_id' => $chatId !== '' ? $chatId : null,
+            'telegram_group_invite_url' => $inviteUrl !== '' ? $inviteUrl : null,
+        ])->save();
     }
 
     public function formatEmployeeMention(User $user): string
@@ -103,45 +114,48 @@ class TelegramAttendanceService
 
     public function sendPunchNotification(User $user, string $type, Carbon $punchTime, array $extra = []): array
     {
-        $settings = $this->getSettings();
+        $company = $user->company_id ? Company::find($user->company_id) : null;
+        $token = $this->getBotToken();
 
-        if (! $settings['enabled'] || $settings['bot_token'] === '' || $settings['chat_id'] === '') {
-            return ['sent' => false, 'reason' => 'Telegram notifications disabled or not configured.'];
+        if (! $company || ! $company->telegram_enabled || trim((string) $company->telegram_chat_id) === '' || $token === '') {
+            return ['sent' => false, 'reason' => "Telegram group not configured for this employee's company."];
         }
 
         $message = $this->buildPunchMessage($user, $type, $punchTime, $extra);
 
-        return $this->sendRawMessage($settings['bot_token'], $settings['chat_id'], $message);
+        return $this->sendRawMessage($token, trim((string) $company->telegram_chat_id), $message);
     }
 
-    public function sendTestMessage(?string $botToken = null, ?string $chatId = null): array
+    public function sendTestMessage(Company $company, ?string $chatId = null, ?string $botToken = null): array
     {
-        $settings = $this->getSettings();
-        $token = trim((string) ($botToken ?? $settings['bot_token']));
-        $targetChatId = trim((string) ($chatId ?? $settings['chat_id']));
+        $token = trim((string) ($botToken ?: $this->getBotToken()));
+        $targetChatId = trim((string) ($chatId ?: $company->telegram_chat_id));
 
         if ($token === '' || $targetChatId === '') {
             return [
                 'sent' => false,
-                'message' => 'Please enter both Bot Token and Group Chat ID first.',
+                'message' => 'Bot Token and Group Chat ID are both required.',
             ];
         }
 
         $now = now();
         $text = implode("\n", [
             '✅ <b>BluHRM Telegram Attendance Connected!</b>',
+            '🏢 ' . $this->escapeHtml((string) $company->name),
             '🟢 <b>Sample In Time:</b> ' . $now->format('h:i A'),
             '📅 <b>Date:</b> ' . $now->format('d M Y'),
-            'Every employee punch will now auto-post here.',
+            'Punches of this company only will auto-post here.',
         ]);
 
         return $this->sendRawMessage($token, $targetChatId, $text);
     }
 
-    public function detectGroupChats(?string $botToken = null): array
+    /**
+     * @param  int|null  $forCompanyId  hide groups already assigned to other companies
+     */
+    public function detectGroupChats(?string $botToken = null, ?int $forCompanyId = null): array
     {
-        $settings = $this->getSettings();
-        $token = trim((string) ($botToken ?? $settings['bot_token']));
+        $token = trim((string) ($botToken ?: $this->getBotToken()));
 
         if ($token === '') {
             return [
@@ -192,6 +206,14 @@ class TelegramAttendanceService
                     ];
                 }
             }
+
+            // A group that already belongs to another company must never be offered here.
+            $takenChatIds = Company::whereNotNull('telegram_chat_id')
+                ->when($forCompanyId, fn ($q) => $q->where('id', '!=', $forCompanyId))
+                ->pluck('telegram_chat_id')
+                ->map(fn ($id) => (string) $id)
+                ->all();
+            $chatsById = array_diff_key($chatsById, array_flip($takenChatIds));
 
             $chats = array_values($chatsById);
 

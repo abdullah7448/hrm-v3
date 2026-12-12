@@ -10,6 +10,7 @@ use App\Services\BiometricAttendanceService;
 use App\Services\TelegramAttendanceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class BiometricController extends Controller
@@ -67,7 +68,7 @@ class BiometricController extends Controller
             'activeCompanyId' => $companyId ? (int) $companyId : null,
             'isGlobalMode' => $isSuperAdminGlobal,
             'wsConfig' => $this->buildWsConfig($request),
-            'telegramConfig' => $this->telegram->getSettings(),
+            'telegramConfig' => $this->buildTelegramConfig($user, $isSuperAdminGlobal ? null : $companyId),
         ]);
     }
 
@@ -197,24 +198,44 @@ class BiometricController extends Controller
     public function updateTelegramSettings(Request $request)
     {
         $validated = $request->validate([
+            'company_id' => 'required|integer|exists:companies,id',
             'enabled' => 'boolean',
             'bot_token' => 'nullable|string|max:255',
-            'chat_id' => 'nullable|string|max:100',
+            'chat_id' => [
+                'nullable', 'string', 'max:100',
+                Rule::unique('companies', 'telegram_chat_id')->ignore($request->input('company_id')),
+            ],
             'group_invite_url' => 'nullable|string|max:255',
+        ], [
+            'chat_id.unique' => 'This Telegram group is already linked to another company. Each company needs its own group.',
         ]);
 
-        $this->telegram->saveSettings($validated);
+        $this->authorizeCompanyScope((int) $validated['company_id']);
+        $company = Company::findOrFail($validated['company_id']);
 
-        return back()->with('success', 'Telegram group notification settings saved!');
+        $this->telegram->saveCompanySettings($company, $validated);
+
+        // The bot is shared by every company, so only a Super Admin may change it.
+        if ($this->isSuperAdmin() && $request->has('bot_token')) {
+            $this->telegram->saveBotToken((string) ($validated['bot_token'] ?? ''));
+        }
+
+        return back()->with('success', "Telegram group settings saved for {$company->name}!");
     }
 
     public function detectTelegramChats(Request $request)
     {
         $validated = $request->validate([
+            'company_id' => 'required|integer|exists:companies,id',
             'bot_token' => 'nullable|string|max:255',
         ]);
 
-        $result = $this->telegram->detectGroupChats($validated['bot_token'] ?? null);
+        $this->authorizeCompanyScope((int) $validated['company_id']);
+
+        $result = $this->telegram->detectGroupChats(
+            $this->isSuperAdmin() ? ($validated['bot_token'] ?? null) : null,
+            (int) $validated['company_id']
+        );
 
         return response()->json($result, $result['ok'] ? 200 : 422);
     }
@@ -222,13 +243,23 @@ class BiometricController extends Controller
     public function testTelegram(Request $request)
     {
         $validated = $request->validate([
+            'company_id' => 'required|integer|exists:companies,id',
             'bot_token' => 'nullable|string|max:255',
             'chat_id' => 'nullable|string|max:100',
         ]);
 
+        $this->authorizeCompanyScope((int) $validated['company_id']);
+        $company = Company::findOrFail($validated['company_id']);
+
+        $chatId = trim((string) ($validated['chat_id'] ?? ''));
+        if ($chatId !== '' && Company::where('telegram_chat_id', $chatId)->where('id', '!=', $company->id)->exists()) {
+            return back()->with('error', 'This Telegram group is already linked to another company.');
+        }
+
         $result = $this->telegram->sendTestMessage(
-            $validated['bot_token'] ?? null,
-            $validated['chat_id'] ?? null
+            $company,
+            $chatId ?: null,
+            $this->isSuperAdmin() ? ($validated['bot_token'] ?? null) : null
         );
 
         if ($result['sent']) {
@@ -316,6 +347,32 @@ class BiometricController extends Controller
         $deleted = $query->delete();
 
         return back()->with('success', "Cleared {$deleted} biometric log(s).");
+    }
+
+    protected function isSuperAdmin(): bool
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        return $user->hasRole('Super Admin');
+    }
+
+    protected function buildTelegramConfig(User $user, $companyId): array
+    {
+        $isSuperAdmin = $user->hasRole('Super Admin');
+        $botToken = $this->telegram->getBotToken();
+
+        $companies = Company::orderBy('name')
+            ->when($companyId, fn ($q) => $q->where('id', $companyId))
+            ->get(['id', 'name', 'telegram_enabled', 'telegram_chat_id', 'telegram_group_invite_url']);
+
+        return [
+            'can_manage_bot' => $isSuperAdmin,
+            // The shared bot token is only revealed to Super Admins.
+            'bot_token' => $isSuperAdmin ? $botToken : '',
+            'has_bot_token' => $botToken !== '',
+            'companies' => $companies->map(fn (Company $c) => $this->telegram->getCompanySettings($c))->values(),
+        ];
     }
 
     protected function authorizeCompanyScope(?int $targetCompanyId): void

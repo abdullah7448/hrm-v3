@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Attendance;
 use App\Models\BiometricDevice;
 use App\Models\BiometricLog;
+use App\Models\Shift;
 use App\Models\User;
 use Carbon\Carbon;
 
@@ -288,21 +289,12 @@ class BiometricAttendanceService
         $time = $punchTime->format('H:i:s');
         $displayTime = $punchTime->format('h:i A');
 
-        $shiftHour = match ($user->shift_type) {
-            'evening' => 14,
-            'night' => 22,
-            default => 9,
-        };
-
-        $shiftStartTime = Carbon::parse($date)->setHour($shiftHour)->setMinute(0)->setSecond(0);
-        $graceTime = (clone $shiftStartTime)->addMinutes(10);
-
         $attendance = Attendance::where('user_id', $user->id)
             ->where('date', $date)
             ->first();
 
         if (! $attendance) {
-            $status = $punchTime->greaterThan($graceTime) ? 'late' : 'present';
+            $status = Shift::determineCheckInStatus($user, $punchTime, $date);
 
             Attendance::create([
                 'user_id' => $user->id,
@@ -333,7 +325,7 @@ class BiometricAttendanceService
 
         // Case A: Punch earlier than existing check-in
         if ($punchTime->lt($existingCheckIn)) {
-            $newStatus = $punchTime->greaterThan($graceTime) ? 'late' : 'present';
+            $newStatus = Shift::determineCheckInStatus($user, $punchTime, $date);
             $updateData = [
                 'check_in' => $time,
                 'status' => $newStatus,

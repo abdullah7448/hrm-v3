@@ -72,3 +72,14 @@ export function formatMessageTimes12h(message) {
         formatTime12h(match, false)
     );
 }
+
+/**
+ * Format a minute count into compact human duration (e.g. 25 -> "25m", 95 -> "1h 35m").
+ */
+export function formatMinutesShort(totalMinutes) {
+    const mins = Math.max(0, Math.round(Number(totalMinutes) || 0));
+    if (mins < 60) return `${mins}m`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+}

@@ -185,6 +185,14 @@
                             </Link>
                         </li>
 
+                        <!-- Shifts Management Link -->
+                        <li>
+                            <Link :href="route('shifts.index')" :class="{'bg-gray-800 text-white border-blue-500': route().current('shifts.*')}" class="relative flex flex-row items-center h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-6 pl-4 transition-all">
+                                <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                <span class="ml-3 text-sm font-medium">Shifts</span>
+                            </Link>
+                        </li>
+
                         <!-- Daily Attendance Link -->
                         <li>
                             <Link :href="route('company.attendance.today')" :class="{'bg-gray-800 text-white border-blue-500': route().current('company.attendance.today')}" class="relative flex flex-row items-center h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-6 pl-4 transition-all">

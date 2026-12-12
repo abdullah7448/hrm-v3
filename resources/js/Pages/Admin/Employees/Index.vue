@@ -143,6 +143,15 @@
                                             · Out: <span class="text-gray-800 font-semibold">{{ formatTime12h(employee.today_attendance.check_out) }}</span>
                                         </span>
                                     </div>
+                                    <div v-if="employee.shift_schedule" class="text-[10px] text-indigo-600 font-semibold">
+                                        {{ employee.shift_schedule.name }} ({{ formatTime12h(employee.shift_schedule.in_time) }}–{{ formatTime12h(employee.shift_schedule.out_time) }})
+                                    </div>
+                                    <div v-if="employee.today_attendance.out_status === 'early_out' && employee.today_attendance.early_out_minutes > 0" class="text-[10px] font-bold text-rose-600">
+                                        Early Out (-{{ formatMinutesShort(employee.today_attendance.early_out_minutes) }})
+                                    </div>
+                                    <div v-else-if="employee.today_attendance.out_status === 'overtime' && employee.today_attendance.overtime_minutes > 0" class="text-[10px] font-bold text-indigo-600">
+                                        Overtime (+{{ formatMinutesShort(employee.today_attendance.overtime_minutes) }})
+                                    </div>
                                 </div>
                                 <span v-else class="text-xs text-gray-400">--</span>
                             </td>
@@ -284,7 +293,7 @@ import { router, Link } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import debounce from 'lodash/debounce';
 import { swalConfirm } from '@/utils/swal';
-import { formatTime12h } from '@/utils/time';
+import { formatTime12h, formatMinutesShort } from '@/utils/time';
 
 const props = defineProps({
     employees: Array,

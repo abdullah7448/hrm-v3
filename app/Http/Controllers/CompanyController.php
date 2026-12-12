@@ -71,6 +71,19 @@ class CompanyController extends Controller
         // ৩. ইউজারকে রোল অ্যাসাইন করা
         $user->assignRole('Company Admin');
 
+        // ৩.৫. নতুন কোম্পানির জন্য ডিফল্ট Morning Shift তৈরি করা
+        if (\Illuminate\Support\Facades\Schema::hasTable('shifts')) {
+            \App\Models\Shift::create([
+                'company_id' => $company->id,
+                'name' => 'Morning Shift',
+                'in_time' => '09:00:00',
+                'out_time' => '18:00:00',
+                'grace_minutes' => 10,
+                'is_active' => true,
+                'description' => 'Default working shift',
+            ]);
+        }
+
         // ৪. টিক দেওয়া Web Application-গুলোতে কোম্পানি ও Admin লগইন Sync করা
         if (! empty($webAppIds)) {
             app(EmployeeWebAppSyncService::class)->syncCompanyCreated($company, $user, 'password123');

@@ -132,11 +132,23 @@
                             <div class="bg-slate-50 rounded-xl p-2.5">
                                 <span class="text-[10px] font-bold uppercase text-gray-400 block">Check In</span>
                                 <span class="font-mono font-bold text-emerald-700">{{ formatTime12h(todayAttendance.check_in) }}</span>
+                                <span v-if="todayAttendance.late_minutes > 0" class="block text-[10px] font-bold text-amber-700 mt-0.5">
+                                    +{{ formatMinutesShort(todayAttendance.late_minutes) }} late
+                                </span>
                             </div>
                             <div class="bg-slate-50 rounded-xl p-2.5">
                                 <span class="text-[10px] font-bold uppercase text-gray-400 block">Check Out</span>
                                 <span class="font-mono font-bold text-slate-700">{{ formatTime12h(todayAttendance.check_out) }}</span>
+                                <span v-if="todayAttendance.out_status === 'early_out' && todayAttendance.early_out_minutes > 0" class="block text-[10px] font-bold text-rose-600 mt-0.5">
+                                    Early Out (-{{ formatMinutesShort(todayAttendance.early_out_minutes) }})
+                                </span>
+                                <span v-else-if="todayAttendance.out_status === 'overtime' && todayAttendance.overtime_minutes > 0" class="block text-[10px] font-bold text-indigo-600 mt-0.5">
+                                    Overtime (+{{ formatMinutesShort(todayAttendance.overtime_minutes) }})
+                                </span>
                             </div>
+                        </div>
+                        <div v-if="employeeShift" class="text-[11px] text-center font-semibold text-slate-600 bg-slate-50 border border-slate-100 rounded-lg py-1.5 px-2">
+                            {{ employeeShift.name }} · <span class="font-mono">{{ formatTime12h(employeeShift.in_time) }} – {{ formatTime12h(employeeShift.out_time) }}</span>
                         </div>
                         <div v-if="todayAttendance.working_minutes" class="text-[11px] text-center font-bold text-indigo-600 bg-indigo-50/70 rounded-lg py-1">
                             Logged: {{ formatDuration(todayAttendance.working_minutes) }}
@@ -289,9 +301,23 @@
                                         >
                                     </div>
                                     <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Assigned Shift</label>
-                                        <select 
-                                            v-model="profileForm.shift_type" 
+                                        <div class="flex items-center justify-between mb-2">
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">Assigned Shift</label>
+                                            <Link :href="route('shifts.index')" class="text-[11px] font-bold text-indigo-600 hover:underline">Manage Shifts</Link>
+                                        </div>
+                                        <select
+                                            v-if="shifts && shifts.length > 0"
+                                            v-model="profileForm.shift_id"
+                                            class="w-full border-gray-300 rounded-xl text-sm focus:ring-blue-500 focus:border-blue-500 shadow-sm"
+                                        >
+                                            <option value="" disabled>-- Select Shift --</option>
+                                            <option v-for="shift in shifts" :key="shift.id" :value="shift.id">
+                                                {{ shift.name }} ({{ formatTime12h(shift.in_time) }} – {{ formatTime12h(shift.out_time) }})
+                                            </option>
+                                        </select>
+                                        <select
+                                            v-else
+                                            v-model="profileForm.shift_type"
                                             class="w-full border-gray-300 rounded-xl text-sm focus:ring-blue-500 focus:border-blue-500 shadow-sm"
                                         >
                                             <option value="morning">Morning Shift (9:00 AM)</option>
@@ -447,8 +473,21 @@
                                     <tbody class="divide-y divide-gray-50">
                                         <tr v-for="att in attendances" :key="att.date" class="hover:bg-blue-50/50 transition">
                                             <td class="p-4 text-sm font-medium text-gray-900 whitespace-nowrap">{{ att.date }}</td>
-                                            <td class="p-4 text-sm text-gray-600 font-mono whitespace-nowrap">{{ formatTime12h(att.check_in) }}</td>
-                                            <td class="p-4 text-sm text-gray-600 font-mono whitespace-nowrap">{{ formatTime12h(att.check_out) }}</td>
+                                            <td class="p-4 text-sm text-gray-600 font-mono whitespace-nowrap">
+                                                <div>{{ formatTime12h(att.check_in) }}</div>
+                                                <span v-if="att.check_in && att.late_minutes > 0" class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-sans text-[10px] font-bold">
+                                                    +{{ formatMinutesShort(att.late_minutes) }} late
+                                                </span>
+                                            </td>
+                                            <td class="p-4 text-sm text-gray-600 font-mono whitespace-nowrap">
+                                                <div>{{ formatTime12h(att.check_out) }}</div>
+                                                <span v-if="att.out_status === 'early_out' && att.early_out_minutes > 0" class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-sans text-[10px] font-bold">
+                                                    Early Out (-{{ formatMinutesShort(att.early_out_minutes) }})
+                                                </span>
+                                                <span v-else-if="att.out_status === 'overtime' && att.overtime_minutes > 0" class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 font-sans text-[10px] font-bold">
+                                                    Overtime (+{{ formatMinutesShort(att.overtime_minutes) }})
+                                                </span>
+                                            </td>
                                             <td class="p-4 text-xs whitespace-nowrap">
                                                 <div class="flex items-center gap-1.5">
                                                     <span v-if="att.working_minutes" class="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">
@@ -988,10 +1027,12 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { swalConfirm, swalSuccess, swalError, swalWarning } from '@/utils/swal';
-import { formatTime12h } from '@/utils/time';
+import { formatTime12h, formatMinutesShort } from '@/utils/time';
 
 const props = defineProps({
     employee: Object,
+    employeeShift: { type: Object, default: null },
+    shifts: { type: Array, default: () => [] },
     candidateData: Object,
     questions: { type: Array, default: () => [] },
     attendances: Array,
@@ -1065,6 +1106,7 @@ const profileForm = useForm({
     name: props.employee.name || '',
     phone: props.employee.phone || '',
     basic_salary: props.employee.basic_salary || '',
+    shift_id: props.employee.shift_id || props.employeeShift?.id || props.shifts?.[0]?.id || '',
     shift_type: props.employee.shift_type || 'morning',
 });
 

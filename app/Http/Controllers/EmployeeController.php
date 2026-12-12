@@ -9,6 +9,7 @@ use App\Models\Department;
 use App\Models\Position;
 use App\Models\Candidate;
 use App\Models\Question;
+use App\Models\Shift;
 use App\Services\EmployeeWebAppSyncService;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
@@ -61,7 +62,11 @@ class EmployeeController extends Controller
             });
         }
 
-        $employees = $query->with('roles')->latest()->get();
+        $employees = $query->with(['roles', 'shift'])->latest()->get();
+
+        $employees->each(function ($emp) {
+            $emp->setAttribute('shift_schedule', $emp->resolveShiftSchedule());
+        });
 
         if ($status === 'active' && $employees->isNotEmpty()) {
             $today = \Carbon\Carbon::today()->toDateString();
@@ -79,18 +84,20 @@ class EmployeeController extends Controller
                 ->get()
                 ->keyBy('user_id');
 
-            $employees->each(function ($emp) use ($todayAttendances, $todayLeaves) {
+            $employees->each(function ($emp) use ($todayAttendances, $todayLeaves, $today) {
                 $att = $todayAttendances->get($emp->id);
                 $leave = $todayLeaves->get($emp->id);
+                $schedule = $emp->resolveShiftSchedule();
 
                 if ($att) {
-                    $emp->setAttribute('today_attendance', [
+                    $shiftEval = Shift::evaluateAttendance($schedule, $today, $att->check_in, $att->check_out);
+                    $emp->setAttribute('today_attendance', array_merge($shiftEval, [
                         'status' => $att->status,
                         'check_in' => $att->check_in,
                         'check_out' => $att->check_out,
                         'working_minutes' => $att->working_minutes,
                         'punch_type' => $att->punch_type,
-                    ]);
+                    ]));
                 } elseif ($leave) {
                     $emp->setAttribute('today_attendance', [
                         'status' => 'leave',
@@ -203,10 +210,15 @@ class EmployeeController extends Controller
                         ->get();
                         
         $positions = Position::where('company_id', $companyId)->get();
+        $shifts = Shift::where('company_id', $companyId)
+            ->where('is_active', true)
+            ->orderBy('in_time')
+            ->get();
 
         return Inertia::render('Employee/Create', [
             'departments' => $departments,
-            'positions'   => $positions
+            'positions'   => $positions,
+            'shifts'      => $shifts,
         ]);
     }
 
@@ -311,7 +323,8 @@ class EmployeeController extends Controller
             'designation'       => 'nullable|string|max:255',
             'department'        => 'nullable|string|max:255',
             'basic_salary'      => 'nullable|numeric',
-            'shift_type'        => 'required|in:morning,evening,night',
+            'shift_id'          => 'nullable|integer|exists:shifts,id',
+            'shift_type'        => 'nullable|in:morning,evening,night',
             'is_active'         => 'required|boolean',
             'tipsoi_identifier' => 'nullable|string|max:255',
             'rfid'              => 'nullable|string|max:255',
@@ -325,7 +338,20 @@ class EmployeeController extends Controller
             'deed_paper'        => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120', // 🟢 Deed Paper Rule
         ]);
 
-        $data = $request->only('name', 'email', 'phone', 'emp_id', 'designation', 'department', 'basic_salary', 'shift_type', 'is_active', 'tipsoi_identifier', 'rfid', 'telegram_id', 'joining_date');
+        $data = $request->only('name', 'email', 'phone', 'emp_id', 'designation', 'department', 'basic_salary', 'shift_type', 'shift_id', 'is_active', 'tipsoi_identifier', 'rfid', 'telegram_id', 'joining_date');
+
+        if (! empty($data['shift_id'])) {
+            $selectedShift = Shift::where('company_id', $companyId)->find($data['shift_id']);
+            if ($selectedShift) {
+                $data['shift_id'] = $selectedShift->id;
+                $data['shift_type'] = Shift::inferLegacyShiftType($selectedShift);
+            } else {
+                $data['shift_id'] = null;
+            }
+        }
+        if (empty($data['shift_type'])) {
+            $data['shift_type'] = 'morning';
+        }
         
         $data['company_id'] = $companyId;
         $data['password'] = Hash::make('password123');
@@ -411,11 +437,16 @@ class EmployeeController extends Controller
                         ->get();
                         
         $positions = Position::where('company_id', $companyId)->get();
+        $shifts = Shift::where('company_id', $companyId)
+            ->orderByDesc('is_active')
+            ->orderBy('in_time')
+            ->get();
 
         return Inertia::render('Employee/Edit', [
             'employee'    => $employee,
             'departments' => $departments,
-            'positions'   => $positions
+            'positions'   => $positions,
+            'shifts'      => $shifts,
         ]);
     }
 
@@ -537,7 +568,8 @@ class EmployeeController extends Controller
                 'name'         => 'nullable|string|max:255',
                 'phone'        => 'nullable|string|max:20',
                 'basic_salary' => 'nullable|numeric',
-                'shift_type'   => 'required|in:morning,evening,night',
+                'shift_id'     => 'nullable|integer|exists:shifts,id',
+                'shift_type'   => 'nullable|in:morning,evening,night',
             ]);
 
             $previous = [
@@ -545,10 +577,21 @@ class EmployeeController extends Controller
                 'emp_id' => $employee->emp_id,
             ];
 
-            $employee->update([
+            $quickUpdate = [
                 'basic_salary' => $request->basic_salary,
-                'shift_type'   => $request->shift_type,
-            ]);
+            ];
+
+            if ($request->filled('shift_id')) {
+                $selectedShift = Shift::where('company_id', $companyId)->find($request->shift_id);
+                if ($selectedShift) {
+                    $quickUpdate['shift_id'] = $selectedShift->id;
+                    $quickUpdate['shift_type'] = Shift::inferLegacyShiftType($selectedShift);
+                }
+            } elseif ($request->filled('shift_type')) {
+                $quickUpdate['shift_type'] = $request->shift_type;
+            }
+
+            $employee->update($quickUpdate);
 
             app(EmployeeWebAppSyncService::class)->syncEmployeeUpdated($employee->fresh(), $previous);
 
@@ -563,7 +606,8 @@ class EmployeeController extends Controller
             'designation'       => 'nullable|string|max:255', 
             'department'        => 'nullable|string|max:255', 
             'basic_salary'      => 'nullable|numeric',
-            'shift_type'        => 'required|in:morning,evening,night',
+            'shift_id'          => 'nullable|integer|exists:shifts,id',
+            'shift_type'        => 'nullable|in:morning,evening,night',
             'is_active'         => 'required|boolean',
             'tipsoi_identifier' => 'nullable|string|max:255',
             'rfid'              => 'nullable|string|max:255',
@@ -577,7 +621,22 @@ class EmployeeController extends Controller
             'deed_paper'        => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120', // 🟢 Deed Paper Rule
         ]);
 
-        $data = $request->only('name', 'email', 'phone', 'emp_id', 'designation', 'department', 'basic_salary', 'shift_type', 'is_active', 'tipsoi_identifier', 'rfid', 'telegram_id', 'joining_date'); 
+        $data = $request->only('name', 'email', 'phone', 'emp_id', 'designation', 'department', 'basic_salary', 'shift_type', 'shift_id', 'is_active', 'tipsoi_identifier', 'rfid', 'telegram_id', 'joining_date');
+
+        if (! empty($data['shift_id'])) {
+            $selectedShift = Shift::where('company_id', $companyId)->find($data['shift_id']);
+            if ($selectedShift) {
+                $data['shift_id'] = $selectedShift->id;
+                $data['shift_type'] = Shift::inferLegacyShiftType($selectedShift);
+            } else {
+                $data['shift_id'] = null;
+            }
+        } elseif (array_key_exists('shift_id', $data) && $data['shift_id'] === '') {
+            $data['shift_id'] = null;
+        }
+        if (empty($data['shift_type'])) {
+            $data['shift_type'] = $employee->shift_type ?: 'morning';
+        }
 
         if ($request->hasFile('resume')) {
             if ($employee->resume_path) Storage::disk('public')->delete($employee->resume_path);
@@ -765,7 +824,12 @@ class EmployeeController extends Controller
     {
         $companyId = $this->getActiveCompanyId();
 
-        $employee = \App\Models\User::with('roles')->where('company_id', $companyId)->findOrFail($id);
+        $employee = \App\Models\User::with(['roles', 'shift'])->where('company_id', $companyId)->findOrFail($id);
+        $employeeShift = $employee->resolveShiftSchedule();
+        $companyShifts = Shift::where('company_id', $companyId)
+            ->orderByDesc('is_active')
+            ->orderBy('in_time')
+            ->get();
 
         // 🟢 ফানেল থেকে আসা ক্যান্ডিডেটের ক্ষেত্রে assessment রিলেশনশিপসহ ডাটা আনা হলো
         $candidateData = \App\Models\Candidate::with('assessment')
@@ -843,7 +907,9 @@ class EmployeeController extends Controller
                     );
                 }
 
-                $completeAttendanceList[] = [
+                $shiftEval = Shift::evaluateAttendance($employeeShift, $dateString, $att->check_in, $att->check_out);
+
+                $completeAttendanceList[] = array_merge($shiftEval, [
                     'id' => $att->id,
                     'date' => $dateString,
                     'check_in' => $att->check_in,
@@ -855,7 +921,7 @@ class EmployeeController extends Controller
                     'leave_type' => null,
                     'late_reason' => $att->late_reason,
                     'is_late_approved' => $att->is_late_approved,
-                ];
+                ]);
             } elseif (isset($leaveDates[$dateString])) {
                 $leaveCount++;
                 $completeAttendanceList[] = [
@@ -991,25 +1057,33 @@ class EmployeeController extends Controller
                 ->first()
             : null;
 
-        $todayAttendance = $todayRecord ? [
-            'date' => $todayStr,
-            'status' => $todayRecord->status,
-            'check_in' => $todayRecord->check_in,
-            'check_out' => $todayRecord->check_out,
-            'working_minutes' => $todayRecord->working_minutes,
-            'punch_type' => $todayRecord->punch_type,
-        ] : [
-            'date' => $todayStr,
-            'status' => $todayLeaveRecord ? 'leave' : 'absent',
-            'check_in' => null,
-            'check_out' => null,
-            'working_minutes' => null,
-            'punch_type' => null,
-            'leave_type' => $todayLeaveRecord?->leave_type,
-        ];
+        $todayAttendance = $todayRecord ? array_merge(
+            Shift::evaluateAttendance($employeeShift, $todayStr, $todayRecord->check_in, $todayRecord->check_out),
+            [
+                'date' => $todayStr,
+                'status' => $todayRecord->status,
+                'check_in' => $todayRecord->check_in,
+                'check_out' => $todayRecord->check_out,
+                'working_minutes' => $todayRecord->working_minutes,
+                'punch_type' => $todayRecord->punch_type,
+            ]
+        ) : array_merge(
+            Shift::evaluateAttendance($employeeShift, $todayStr, null, null),
+            [
+                'date' => $todayStr,
+                'status' => $todayLeaveRecord ? 'leave' : 'absent',
+                'check_in' => null,
+                'check_out' => null,
+                'working_minutes' => null,
+                'punch_type' => null,
+                'leave_type' => $todayLeaveRecord?->leave_type,
+            ]
+        );
 
         return inertia('Admin/Employees/Show', [
             'employee'        => $employee,
+            'employeeShift'   => $employeeShift,
+            'shifts'          => $companyShifts,
             'candidateData'   => $candidateData,
             'questions'       => $questions, // 🟢 IQ প্রশ্নগুলো ভিউতে পাঠানো হলো
             'attendances'     => $completeAttendanceList,

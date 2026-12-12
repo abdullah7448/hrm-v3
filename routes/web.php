@@ -115,6 +115,13 @@ Route::middleware(['auth', 'verified', 'role:Company Admin|Super Admin'])->group
     Route::post('/questions', [\App\Http\Controllers\QuestionController::class, 'store'])->name('questions.store');
     Route::delete('/questions/{question}', [\App\Http\Controllers\QuestionController::class, 'destroy'])->name('questions.destroy');
 
+    // Company Shifts Management
+    Route::get('/shifts', [\App\Http\Controllers\ShiftController::class, 'index'])->name('shifts.index');
+    Route::post('/shifts', [\App\Http\Controllers\ShiftController::class, 'store'])->name('shifts.store');
+    Route::put('/shifts/{shift}', [\App\Http\Controllers\ShiftController::class, 'update'])->name('shifts.update');
+    Route::patch('/shifts/{shift}/toggle', [\App\Http\Controllers\ShiftController::class, 'toggle'])->name('shifts.toggle');
+    Route::delete('/shifts/{shift}', [\App\Http\Controllers\ShiftController::class, 'destroy'])->name('shifts.destroy');
+
     // Admin Attendance & Leave Approvals
     Route::post('/attendance/sync-tipsoi', [\App\Http\Controllers\AttendanceController::class, 'syncTipsoiAttendance'])->name('attendance.sync-tipsoi');
     Route::get('/company/attendance/today', [AttendanceController::class, 'companyTodayAttendance'])->name('company.attendance.today');

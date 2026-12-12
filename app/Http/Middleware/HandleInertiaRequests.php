@@ -60,7 +60,11 @@ public function share(Request $request): array
                 'department' => $request->user()->department,
                 'emp_id' => $request->user()->emp_id,
                 // 🟢 এই লাইনটি যুক্ত করতে হবে
-                'shift_type' => $request->user()->shift_type, 
+                'shift_type' => $request->user()->shift_type,
+                'shift_id' => $request->user()->shift_id,
+                'shift' => \Illuminate\Support\Facades\Schema::hasTable('shifts')
+                    ? \App\Models\Shift::resolveScheduleForUser($request->user())
+                    : null,
                 'roles' => $request->user()->getRoleNames(), 
             ] : null,
         ],

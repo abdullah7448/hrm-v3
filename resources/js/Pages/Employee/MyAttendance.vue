@@ -32,8 +32,11 @@
                                 <span v-if="$page.props.auth?.user?.emp_id" class="px-2.5 py-0.5 rounded-full bg-blue-500/25 border border-blue-400/30 text-blue-200 text-xs font-mono font-bold">
                                     {{ $page.props.auth.user.emp_id }}
                                 </span>
-                                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold capitalize">
-                                    {{ $page.props.auth?.user?.shift_type || 'morning' }} Shift
+                                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold">
+                                    {{ employeeShift?.name || (($page.props.auth?.user?.shift_type || 'morning') + ' Shift') }}
+                                    <span v-if="employeeShift?.in_time && employeeShift?.out_time" class="font-mono text-emerald-100/90 ml-1">
+                                        ({{ formatTime12h(employeeShift.in_time) }} – {{ formatTime12h(employeeShift.out_time) }})
+                                    </span>
                                 </span>
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/30 text-emerald-100 text-[11px] font-bold">
                                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-ping"></span>
@@ -236,19 +239,32 @@
 
                                 <!-- Check In -->
                                 <td class="px-6 py-4 whitespace-nowrap">
-                                    <span v-if="att.check_in" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-mono text-xs font-bold border border-emerald-100">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                        {{ formatTime12h(att.check_in) }}
-                                    </span>
+                                    <div v-if="att.check_in">
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-mono text-xs font-bold border border-emerald-100">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                            {{ formatTime12h(att.check_in) }}
+                                        </span>
+                                        <span v-if="att.late_minutes > 0" class="block mt-1 text-[10px] font-bold text-amber-700">
+                                            +{{ formatMinutesShort(att.late_minutes) }} late
+                                        </span>
+                                    </div>
                                     <span v-else class="text-gray-300 font-mono text-xs">--:--</span>
                                 </td>
 
                                 <!-- Check Out -->
                                 <td class="px-6 py-4 whitespace-nowrap">
-                                    <span v-if="att.check_out" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-mono text-xs font-bold border border-slate-200">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
-                                        {{ formatTime12h(att.check_out) }}
-                                    </span>
+                                    <div v-if="att.check_out">
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-mono text-xs font-bold border border-slate-200">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+                                            {{ formatTime12h(att.check_out) }}
+                                        </span>
+                                        <span v-if="att.out_status === 'early_out' && att.early_out_minutes > 0" class="block mt-1 text-[10px] font-bold text-rose-600">
+                                            Early Out (-{{ formatMinutesShort(att.early_out_minutes) }})
+                                        </span>
+                                        <span v-else-if="att.out_status === 'overtime' && att.overtime_minutes > 0" class="block mt-1 text-[10px] font-bold text-indigo-600">
+                                            Overtime (+{{ formatMinutesShort(att.overtime_minutes) }})
+                                        </span>
+                                    </div>
                                     <span v-else-if="att.check_in && isToday(att.date)" class="text-xs font-semibold text-blue-600">Active shift</span>
                                     <span v-else class="text-gray-300 font-mono text-xs">--:--</span>
                                 </td>
@@ -385,10 +401,11 @@
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { usePage, router, useForm } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { formatTime12h } from '@/utils/time';
+import { formatTime12h, formatMinutesShort } from '@/utils/time';
 
 const page = usePage();
 
+const employeeShift = computed(() => page.props.employeeShift || page.props.auth?.user?.shift || null);
 const attendances = computed(() => page.props.attendances || []);
 const summary = computed(() => page.props.summary || {});
 const selectedMonthYear = ref(page.props.filterDate);

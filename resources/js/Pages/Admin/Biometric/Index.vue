@@ -535,8 +535,10 @@
                                         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
                                     </div>
                                     <div>
-                                        <h3 class="font-extrabold text-sky-950 text-sm">Global Telegram Attendance Group</h3>
-                                        <p class="text-xs text-sky-800">Every employee punch across all companies auto-posts In Time & Out Time here.</p>
+                                        <h3 class="font-extrabold text-sky-950 text-sm">
+                                            Telegram Attendance Group<span v-if="selectedTelegramCompany"> — {{ selectedTelegramCompany.company_name }}</span>
+                                        </h3>
+                                        <p class="text-xs text-sky-800">Only this company's employee punches post here. Other companies' data never goes to this group.</p>
                                     </div>
                                 </div>
                                 <a
@@ -549,7 +551,24 @@
                                 </a>
                             </div>
 
-                            <form @submit.prevent="saveTelegramSettings" class="bg-white border border-gray-200 rounded-2xl p-5 space-y-4">
+                            <div v-if="!telegramCompanies.length" class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900">
+                                No company found. Create a company first to set up its Telegram group.
+                            </div>
+
+                            <form v-else @submit.prevent="saveTelegramSettings" class="bg-white border border-gray-200 rounded-2xl p-5 space-y-4">
+                                <div v-if="telegramCompanies.length > 1">
+                                    <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Company</label>
+                                    <select
+                                        v-model="selectedTelegramCompanyId"
+                                        class="w-full rounded-xl border-gray-300 text-sm focus:ring-sky-500 focus:border-sky-500"
+                                    >
+                                        <option v-for="c in telegramCompanies" :key="c.company_id" :value="c.company_id">
+                                            {{ c.company_name }} {{ c.enabled && c.chat_id ? '(ON)' : '(OFF)' }}
+                                        </option>
+                                    </select>
+                                    <p class="text-[11px] text-gray-400 mt-1">Each company has its own separate Telegram group.</p>
+                                </div>
+
                                 <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
                                     <div>
                                         <span class="font-bold text-gray-900 text-sm block">Enable Telegram Auto-Post on Punch</span>
@@ -567,13 +586,19 @@
                                     <input
                                         v-model="telegramForm.group_invite_url"
                                         type="text"
-                                        placeholder="https://t.me/+cUWlS0dmWRJlYjg9"
+                                        placeholder="https://t.me/+xxxxxxxxxxxx"
                                         class="w-full rounded-xl border-gray-300 text-sm font-mono focus:ring-sky-500 focus:border-sky-500"
                                     />
                                 </div>
 
-                                <div>
-                                    <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Telegram Bot Token (from @BotFather) *</label>
+                                <div v-if="!canManageBot" class="p-3 rounded-xl border text-xs" :class="telegramConfig.has_bot_token ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800'">
+                                    {{ telegramConfig.has_bot_token
+                                        ? 'Shared attendance bot is configured by the Super Admin. Add that bot to your company group, then set the Chat ID below.'
+                                        : 'The shared attendance bot is not set up yet. Ask the Super Admin to add the Bot Token.' }}
+                                </div>
+
+                                <div v-if="canManageBot">
+                                    <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Shared Telegram Bot Token (all companies) *</label>
                                     <input
                                         v-model="telegramForm.bot_token"
                                         type="text"
@@ -601,6 +626,7 @@
                                         placeholder="e.g. -1001234567890"
                                         class="w-full rounded-xl border-gray-300 text-sm font-mono focus:ring-sky-500 focus:border-sky-500"
                                     />
+                                    <p v-if="telegramForm.errors.chat_id" class="text-xs text-rose-600 font-semibold mt-1">{{ telegramForm.errors.chat_id }}</p>
                                     <p v-if="chatDetectMessage" class="text-xs mt-1.5" :class="detectedChats.length ? 'text-emerald-700 font-semibold' : 'text-amber-700'">
                                         {{ chatDetectMessage }}
                                     </p>
@@ -668,9 +694,9 @@
                             <div class="bg-blue-50 border border-blue-100 rounded-2xl p-4 text-xs text-blue-950 space-y-2">
                                 <h4 class="font-extrabold text-blue-900 text-sm">3-Step Quick Setup</h4>
                                 <ol class="list-decimal list-inside space-y-1.5 leading-relaxed">
-                                    <li>Open Telegram, message <strong>@BotFather</strong> → send <code class="bg-white px-1 py-0.5 rounded font-mono">/newbot</code> → copy the <strong>Bot Token</strong> and paste it here.</li>
-                                    <li>Add that Bot as a member/admin in your group (<a :href="telegramForm.group_invite_url" target="_blank" class="underline font-bold text-blue-700">Telegram Group</a>) and send <code class="bg-white px-1 py-0.5 rounded font-mono">hi</code> in the group.</li>
-                                    <li>Click <strong>Auto-Detect Group Chat ID</strong> → select your group → click <strong>Save</strong> & <strong>Send Test Message</strong>! Then add each employee's <code class="bg-white px-1 py-0.5 rounded font-mono">@username</code> in the <strong>Employee Mapping</strong> tab.</li>
+                                    <li>Super Admin: create one bot via <strong>@BotFather</strong> → <code class="bg-white px-1 py-0.5 rounded font-mono">/newbot</code> and save its <strong>Bot Token</strong> here (shared by all companies).</li>
+                                    <li>Create a <strong>separate Telegram group for each company</strong>, add the bot as a member/admin, and send <code class="bg-white px-1 py-0.5 rounded font-mono">/start</code> in that group.</li>
+                                    <li>Pick the company above → <strong>Auto-Detect Group Chat ID</strong> → select that company's group → <strong>Save</strong> & <strong>Send Test Message</strong>. A group can be linked to only one company.</li>
                                 </ol>
                             </div>
                         </div>
@@ -886,13 +912,45 @@ const mappedEmployeesCount = computed(() => props.employees.filter((e) => Boolea
 const processedLogsCount = computed(() => liveLogs.value.filter((l) => l.status === 'processed').length);
 const unmatchedLogsCount = computed(() => liveLogs.value.filter((l) => l.status === 'unmatched_user' || l.status === 'unregistered_device').length);
 
-// Telegram Group Auto-Post Form & Auto-Detect
+// Telegram Group Auto-Post: one group per company (shared bot)
+const detectingChats = ref(false);
+const testingTelegram = ref(false);
+const detectedChats = ref([]);
+const chatDetectMessage = ref('');
+const canManageBot = computed(() => Boolean(props.telegramConfig?.can_manage_bot));
+const telegramCompanies = computed(() => props.telegramConfig?.companies || []);
+const selectedTelegramCompanyId = ref(props.activeCompanyId || telegramCompanies.value[0]?.company_id || null);
+const selectedTelegramCompany = computed(() =>
+    telegramCompanies.value.find((c) => c.company_id === selectedTelegramCompanyId.value) || null
+);
+
 const telegramForm = useForm({
-    enabled: Boolean(props.telegramConfig?.enabled),
+    company_id: null,
+    enabled: false,
     bot_token: props.telegramConfig?.bot_token || '',
-    chat_id: props.telegramConfig?.chat_id || '',
-    group_invite_url: props.telegramConfig?.group_invite_url || 'https://t.me/+cUWlS0dmWRJlYjg9',
+    chat_id: '',
+    group_invite_url: '',
 });
+
+const loadTelegramCompany = () => {
+    const c = selectedTelegramCompany.value;
+    telegramForm.company_id = c?.company_id ?? null;
+    telegramForm.enabled = Boolean(c?.enabled);
+    telegramForm.chat_id = c?.chat_id || '';
+    telegramForm.group_invite_url = c?.group_invite_url || '';
+    telegramForm.clearErrors();
+};
+loadTelegramCompany();
+
+watch(selectedTelegramCompanyId, () => {
+    detectedChats.value = [];
+    chatDetectMessage.value = '';
+    loadTelegramCompany();
+});
+
+watch(() => props.telegramConfig, () => {
+    loadTelegramCompany();
+}, { deep: true });
 
 const tabs = computed(() => [
     { key: 'logs', label: 'Live Punch Logs', badge: liveLogs.value.length },
@@ -902,15 +960,16 @@ const tabs = computed(() => [
     { key: 'guide', label: 'Device Setup Guide' },
 ]);
 
-const detectingChats = ref(false);
-const testingTelegram = ref(false);
-const detectedChats = ref([]);
-const chatDetectMessage = ref('');
-
 const saveTelegramSettings = () => {
-    telegramForm.post(route('biometric.telegram.settings'), {
-        preserveScroll: true,
-    });
+    telegramForm
+        .transform((data) => {
+            const payload = { ...data };
+            if (!canManageBot.value) delete payload.bot_token;
+            return payload;
+        })
+        .post(route('biometric.telegram.settings'), {
+            preserveScroll: true,
+        });
 };
 
 const detectTelegramChats = async () => {
@@ -919,7 +978,8 @@ const detectTelegramChats = async () => {
     detectedChats.value = [];
     try {
         const res = await axios.post(route('biometric.telegram.detect-chats'), {
-            bot_token: telegramForm.bot_token,
+            company_id: telegramForm.company_id,
+            bot_token: canManageBot.value ? telegramForm.bot_token : null,
         });
         detectedChats.value = res.data?.chats || [];
         chatDetectMessage.value = res.data?.message || '';
@@ -936,7 +996,8 @@ const detectTelegramChats = async () => {
 const sendTelegramTest = () => {
     testingTelegram.value = true;
     router.post(route('biometric.telegram.test'), {
-        bot_token: telegramForm.bot_token,
+        company_id: telegramForm.company_id,
+        bot_token: canManageBot.value ? telegramForm.bot_token : null,
         chat_id: telegramForm.chat_id,
     }, {
         preserveScroll: true,

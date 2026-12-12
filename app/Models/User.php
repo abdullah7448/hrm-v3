@@ -34,6 +34,7 @@ class User extends Authenticatable
         'certificate_path', 
         'basic_salary',
         'shift_type',
+        'shift_id',
         'designation', 
         'department',
         'tipsoi_identifier',
@@ -50,6 +51,16 @@ class User extends Authenticatable
     public function kpiTemplate()
     {
         return $this->belongsTo(KpiTemplate::class);
+    }
+
+    public function shift()
+    {
+        return $this->belongsTo(Shift::class);
+    }
+
+    public function resolveShiftSchedule(): array
+    {
+        return Shift::resolveScheduleForUser($this);
     }
 
     public function company() {

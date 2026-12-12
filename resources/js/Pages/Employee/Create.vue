@@ -64,12 +64,34 @@
                 
                 <!-- Shift & Status -->
                 <div>
-                    <label class="block text-sm font-medium text-gray-700">Shift Type *</label>
-                    <select v-model="form.shift_type" class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-blue-500 focus:border-blue-500" required>
-                        <option value="morning">Morning</option>
-                        <option value="evening">Evening</option>
-                        <option value="night">Night</option>
+                    <div class="flex items-center justify-between">
+                        <label class="block text-sm font-medium text-gray-700">Assigned Shift *</label>
+                        <Link :href="route('shifts.index')" class="text-xs font-semibold text-indigo-600 hover:underline">
+                            Manage Shifts
+                        </Link>
+                    </div>
+                    <select
+                        v-if="shifts && shifts.length > 0"
+                        v-model="form.shift_id"
+                        class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-blue-500 focus:border-blue-500"
+                        required
+                    >
+                        <option value="" disabled>-- Select Shift --</option>
+                        <option v-for="shift in shifts" :key="shift.id" :value="shift.id">
+                            {{ shift.name }} ({{ formatTime12h(shift.in_time) }} – {{ formatTime12h(shift.out_time) }})
+                        </option>
                     </select>
+                    <select
+                        v-else
+                        v-model="form.shift_type"
+                        class="mt-1 w-full border border-gray-300 rounded p-2 focus:ring-blue-500 focus:border-blue-500"
+                        required
+                    >
+                        <option value="morning">Morning (9:00 AM – 6:00 PM)</option>
+                        <option value="evening">Evening (2:00 PM – 11:00 PM)</option>
+                        <option value="night">Night (10:00 PM – 6:00 AM)</option>
+                    </select>
+                    <div v-if="form.errors.shift_id" class="text-red-500 text-xs mt-1">{{ form.errors.shift_id }}</div>
                 </div>
 
                 <!-- 🟢 Added Joining Date Field -->
@@ -149,10 +171,15 @@
 <script setup>
 import { useForm, Link } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import { formatTime12h } from '@/utils/time';
 
 const props = defineProps({
     departments: Array,
-    positions: Array
+    positions: Array,
+    shifts: {
+        type: Array,
+        default: () => [],
+    },
 });
 
 const form = useForm({
@@ -163,6 +190,7 @@ const form = useForm({
     designation: '',
     department: '',
     basic_salary: '',
+    shift_id: props.shifts?.[0]?.id || '',
     shift_type: 'morning',
     is_active: 1,
     joining_date: '',    // 🟢 Added to form state

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendance;
+use App\Models\Shift;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use App\Models\User;
@@ -14,7 +15,9 @@ class AttendanceController extends Controller
     public function checkIn(Request $request)
     {
         /** @var \App\Models\User $user */
-        $user = Auth::user(); 
+        $user = Auth::user();
+        $user->load('shift');
+        $employeeShift = $user->resolveShiftSchedule();
         
         $today = \Carbon\Carbon::today()->toDateString();
         $currentTime = \Carbon\Carbon::now();
@@ -28,19 +31,8 @@ class AttendanceController extends Controller
             return back()->with('error', 'You have already checked in today.');
         }
 
-        $shiftStartTime = $user->shift_type === 'evening' 
-            ? \Carbon\Carbon::today()->setHour(14)->setMinute(0) 
-            : \Carbon\Carbon::today()->setHour(9)->setMinute(0);
-
-        // ১০ মিনিট গ্রেস পিরিয়ড
-        $graceTime = (clone $shiftStartTime)->addMinutes(10);
-
-        $status = 'present';
         $lateReason = $request->input('late_reason');
-
-        if ($currentTime->greaterThan($graceTime)) {
-            $status = 'late';
-        }
+        $status = Shift::determineCheckInStatus($user, $currentTime, $today);
 
         Attendance::create([
             'company_id' => $this->getActiveCompanyId(), // 🟢 ডাইনামিক কোম্পানি আইডি
@@ -65,7 +57,9 @@ class AttendanceController extends Controller
     public function checkOut(Request $request)
     {
         /** @var \App\Models\User $user */
-        $user = Auth::user(); 
+        $user = Auth::user();
+        $user->load('shift');
+        $employeeShift = $user->resolveShiftSchedule();
         
         $today = \Carbon\Carbon::today()->toDateString();
         $currentTime = \Carbon\Carbon::now();
@@ -99,7 +93,9 @@ class AttendanceController extends Controller
     public function myAttendance(Request $request)
     {
         /** @var \App\Models\User $user */
-        $user = Auth::user(); 
+        $user = Auth::user();
+        $user->load('shift');
+        $employeeShift = $user->resolveShiftSchedule();
         
         $filterDate = $request->input('month_year', Carbon::now()->format('Y-m'));
         
@@ -173,7 +169,9 @@ class AttendanceController extends Controller
                     $summary['total_working_minutes'] += (int) $workingMinutes;
                 }
 
-                $completeAttendanceList[] = [
+                $shiftEval = Shift::evaluateAttendance($employeeShift, $dateString, $att->check_in, $att->check_out);
+
+                $completeAttendanceList[] = array_merge($shiftEval, [
                     'id' => $att->id,
                     'date' => $dateString,
                     'check_in' => $att->check_in,
@@ -183,7 +181,7 @@ class AttendanceController extends Controller
                     'leave_type' => null,
                     'late_reason' => $att->late_reason,             // 🟢 লেটের কারণ পাস করা হলো
                     'is_late_approved' => $att->is_late_approved,   // 🟢 অ্যাডমিনের অ্যাপ্রুভাল স্ট্যাটাস পাস করা হলো
-                ];
+                ]);
             } elseif (isset($leaveDates[$dateString])) {
                 // পাঞ্চ নাই, কিন্তু ঐ দিনে ছুটি (Leave) অনুমোদন করা আছে
                 $summary['leave']++;
@@ -226,6 +224,7 @@ class AttendanceController extends Controller
             'attendances' => $completeAttendanceList,
             'summary' => $summary,
             'filterDate' => $filterDate,
+            'employeeShift' => $employeeShift,
         ]);
     }
 
@@ -251,7 +250,8 @@ class AttendanceController extends Controller
             $activeTab = 'today';
         }
 
-        $employees = User::where('company_id', $companyId)
+        $employees = User::with('shift')
+            ->where('company_id', $companyId)
             ->where('id', '!=', $admin->id)
             ->whereDoesntHave('roles', function ($q) {
                 $q->whereIn('name', ['Super Admin', 'Company Admin']);
@@ -271,7 +271,7 @@ class AttendanceController extends Controller
 
         if ($activeTab === 'all') {
             // All historical recorded attendance entries for this company
-            $records = Attendance::with('user')
+            $records = Attendance::with('user.shift')
                 ->where('company_id', $companyId)
                 ->orderByDesc('date')
                 ->orderByDesc('id')
@@ -293,7 +293,14 @@ class AttendanceController extends Controller
                     $summary['absent']++;
                 }
 
-                $attendanceList->push([
+                $shiftEval = Shift::evaluateAttendance(
+                    $att->user->resolveShiftSchedule(),
+                    (string) $att->date,
+                    $att->check_in,
+                    $att->check_out
+                );
+
+                $attendanceList->push(array_merge($shiftEval, [
                     'row_key' => "att-{$att->id}",
                     'id' => $att->user->id,
                     'attendance_id' => $att->id,
@@ -308,7 +315,7 @@ class AttendanceController extends Controller
                     'ip_address' => $att->ip_address,
                     'late_reason' => $att->late_reason,
                     'is_late_approved' => (bool) $att->is_late_approved,
-                ]);
+                ]));
             }
 
             $periodLabel = 'All Recorded Attendance History';
@@ -360,6 +367,7 @@ class AttendanceController extends Controller
                 foreach ($employees as $emp) {
                     $att = $dayAttendances->get($emp->id);
                     $leave = $leaveMap[$dateStr][$emp->id] ?? null;
+                    $empSchedule = $emp->resolveShiftSchedule();
 
                     $summary['total']++;
 
@@ -372,7 +380,9 @@ class AttendanceController extends Controller
                             $summary['absent']++;
                         }
 
-                        $attendanceList->push([
+                        $shiftEval = Shift::evaluateAttendance($empSchedule, $dateStr, $att->check_in, $att->check_out);
+
+                        $attendanceList->push(array_merge($shiftEval, [
                             'row_key' => "{$dateStr}-{$emp->id}-{$att->id}",
                             'id' => $emp->id,
                             'attendance_id' => $att->id,
@@ -387,10 +397,11 @@ class AttendanceController extends Controller
                             'ip_address' => $att->ip_address,
                             'late_reason' => $att->late_reason,
                             'is_late_approved' => (bool) $att->is_late_approved,
-                        ]);
+                        ]));
                     } elseif ($leave) {
                         $summary['leave']++;
-                        $attendanceList->push([
+                        $shiftMeta = Shift::evaluateAttendance($empSchedule, $dateStr, null, null);
+                        $attendanceList->push(array_merge($shiftMeta, [
                             'row_key' => "{$dateStr}-{$emp->id}-leave",
                             'id' => $emp->id,
                             'attendance_id' => null,
@@ -405,10 +416,11 @@ class AttendanceController extends Controller
                             'ip_address' => null,
                             'late_reason' => $leave->leave_type,
                             'is_late_approved' => false,
-                        ]);
+                        ]));
                     } else {
                         $summary['absent']++;
-                        $attendanceList->push([
+                        $shiftMeta = Shift::evaluateAttendance($empSchedule, $dateStr, null, null);
+                        $attendanceList->push(array_merge($shiftMeta, [
                             'row_key' => "{$dateStr}-{$emp->id}-absent",
                             'id' => $emp->id,
                             'attendance_id' => null,
@@ -423,7 +435,7 @@ class AttendanceController extends Controller
                             'ip_address' => null,
                             'late_reason' => null,
                             'is_late_approved' => false,
-                        ]);
+                        ]));
                     }
                 }
             }

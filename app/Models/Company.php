@@ -24,4 +24,8 @@ class Company extends Model
         return $this->belongsToMany(WebApplication::class, 'company_web_application')
             ->withTimestamps();
     }
+
+    public function shifts() {
+        return $this->hasMany(Shift::class);
+    }
 }

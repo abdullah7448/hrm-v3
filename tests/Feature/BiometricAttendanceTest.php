@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\BiometricDevice;
 use App\Models\BiometricLog;
 use App\Models\Company;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Services\BiometricAttendanceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -213,12 +214,13 @@ class BiometricAttendanceTest extends TestCase
 
         // 1. Save Telegram group settings & detect chats
         $this->actingAs($this->superAdmin)
-            ->post(route('biometric.telegram.detect-chats'), ['bot_token' => 'TEST_BOT_TOKEN'])
+            ->post(route('biometric.telegram.detect-chats'), ['company_id' => $company->id, 'bot_token' => 'TEST_BOT_TOKEN'])
             ->assertOk()
             ->assertJsonPath('chats.0.id', '-10099887766');
 
         $this->actingAs($this->superAdmin)
             ->post(route('biometric.telegram.settings'), [
+                'company_id' => $company->id,
                 'enabled' => true,
                 'bot_token' => 'TEST_BOT_TOKEN',
                 'chat_id' => '-10099887766',
@@ -289,5 +291,100 @@ class BiometricAttendanceTest extends TestCase
                 && str_contains($request['text'], '9h 10m')
                 && str_contains($request['text'], '@karim_dev');
         });
+    }
+
+    public function test_each_company_posts_only_to_its_own_telegram_group(): void
+    {
+        Http::fake([
+            'https://api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 1]], 200),
+        ]);
+
+        $companyA = Company::create(['name' => 'Company A', 'email' => 'a@test.com', 'status' => 'active']);
+        $companyB = Company::create(['name' => 'Company B', 'email' => 'b@test.com', 'status' => 'active']);
+        $companyC = Company::create(['name' => 'Company C', 'email' => 'c@test.com', 'status' => 'active']);
+
+        $this->actingAs($this->superAdmin)->post(route('biometric.telegram.settings'), [
+            'company_id' => $companyA->id, 'enabled' => true, 'bot_token' => 'SHARED_BOT', 'chat_id' => '-100111',
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($this->superAdmin)->post(route('biometric.telegram.settings'), [
+            'company_id' => $companyB->id, 'enabled' => true, 'chat_id' => '-100222',
+        ])->assertSessionHasNoErrors();
+
+        // The same group cannot be linked to a second company.
+        $this->actingAs($this->superAdmin)->post(route('biometric.telegram.settings'), [
+            'company_id' => $companyC->id, 'enabled' => true, 'chat_id' => '-100111',
+        ])->assertSessionHasErrors('chat_id');
+        $this->assertNull($companyC->fresh()->telegram_chat_id);
+
+        $makeEmployee = function (Company $company, string $enrollId, string $email) {
+            $emp = User::create([
+                'company_id' => $company->id,
+                'name' => "Emp {$enrollId}",
+                'email' => $email,
+                'tipsoi_identifier' => $enrollId,
+                'shift_type' => 'morning',
+                'password' => bcrypt('password123'),
+                'is_active' => true,
+                'employment_status' => 'active',
+            ]);
+            $emp->assignRole('Employee');
+
+            return $emp;
+        };
+
+        $makeEmployee($companyA, '501', 'a1@test.com');
+        $makeEmployee($companyB, '601', 'b1@test.com');
+        $makeEmployee($companyC, '701', 'c1@test.com');
+
+        BiometricDevice::create(['company_id' => $companyA->id, 'name' => 'A Gate', 'cloud_id' => 'DEV-A', 'is_active' => true]);
+        BiometricDevice::create(['company_id' => $companyB->id, 'name' => 'B Gate', 'cloud_id' => 'DEV-B', 'is_active' => true]);
+        BiometricDevice::create(['company_id' => $companyC->id, 'name' => 'C Gate', 'cloud_id' => 'DEV-C', 'is_active' => true]);
+
+        $secret = BiometricAttendanceService::expectedSecret();
+        foreach (['DEV-A' => '501', 'DEV-B' => '601', 'DEV-C' => '701'] as $cloudId => $enrollId) {
+            $this->postJson('/api/biometric/punch', [
+                'cmd' => 'sendlog',
+                'cloudid' => $cloudId,
+                'record' => [['enrollid' => $enrollId, 'time' => '2026-12-10 09:05:00', 'mode' => 'FP']],
+            ], ['X-BIOMETRIC-SECRET' => $secret])->assertOk();
+        }
+
+        $sent = collect(Http::recorded())
+            ->map(fn ($pair) => $pair[0])
+            ->filter(fn ($req) => str_contains($req->url(), '/sendMessage'));
+
+        // A -> only A's group, B -> only B's group, C (no group configured) -> nothing.
+        $this->assertCount(2, $sent);
+        $this->assertTrue($sent->contains(fn ($r) => $r['chat_id'] === '-100111' && str_contains($r['text'], 'Company A') && ! str_contains($r['text'], 'Company B')));
+        $this->assertTrue($sent->contains(fn ($r) => $r['chat_id'] === '-100222' && str_contains($r['text'], 'Company B') && ! str_contains($r['text'], 'Company A')));
+        $this->assertFalse($sent->contains(fn ($r) => str_contains($r['text'], 'Company C')));
+    }
+
+    public function test_company_admin_cannot_touch_shared_bot_or_other_company_group(): void
+    {
+        $companyA = Company::create(['name' => 'Company A', 'email' => 'a@test.com', 'status' => 'active']);
+        $companyB = Company::create(['name' => 'Company B', 'email' => 'b@test.com', 'status' => 'active']);
+
+        SystemSetting::setValue('telegram_bot_token', 'SHARED_BOT');
+
+        $admin = User::factory()->create([
+            'company_id' => $companyA->id,
+            'is_active' => true,
+            'employment_status' => 'active',
+        ]);
+        $admin->assignRole('Company Admin');
+
+        // Own company: allowed, but the shared bot token is ignored.
+        $this->actingAs($admin)->post(route('biometric.telegram.settings'), [
+            'company_id' => $companyA->id, 'enabled' => true, 'bot_token' => 'HIJACK', 'chat_id' => '-100111',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('-100111', $companyA->fresh()->telegram_chat_id);
+        $this->assertSame('SHARED_BOT', SystemSetting::getValue('telegram_bot_token'));
+
+        // Another company: forbidden.
+        $this->actingAs($admin)->post(route('biometric.telegram.settings'), [
+            'company_id' => $companyB->id, 'enabled' => true, 'chat_id' => '-100222',
+        ])->assertForbidden();
+        $this->assertNull($companyB->fresh()->telegram_chat_id);
     }
 }

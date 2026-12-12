@@ -234,8 +234,11 @@
                                 <span v-if="empProfile?.emp_id" class="px-2.5 py-1 rounded-full bg-blue-500/25 border border-blue-400/30 text-blue-200 text-xs font-mono font-bold">
                                     {{ empProfile.emp_id }}
                                 </span>
-                                <span class="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold capitalize">
-                                    {{ empProfile?.shift_type || 'morning' }} Shift
+                                <span class="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold">
+                                    {{ empProfile?.shift?.name || ((empProfile?.shift_type || 'morning') + ' Shift') }}
+                                    <span v-if="empProfile?.shift?.in_time && empProfile?.shift?.out_time" class="font-mono text-emerald-100/90 ml-1">
+                                        ({{ formatTime12h(empProfile.shift.in_time) }} – {{ formatTime12h(empProfile.shift.out_time) }})
+                                    </span>
                                 </span>
                             </div>
 
@@ -563,7 +566,12 @@
                             </div>
                             <div class="flex justify-between gap-2">
                                 <span class="text-gray-400">Shift</span>
-                                <span class="font-semibold text-indigo-700 capitalize">{{ empProfile.shift_type || 'Morning' }}</span>
+                                <span class="font-semibold text-indigo-700 text-right">
+                                    {{ empProfile.shift?.name || empProfile.shift_type || 'Morning' }}
+                                    <span v-if="empProfile.shift?.in_time && empProfile.shift?.out_time" class="block text-[11px] font-mono text-gray-500">
+                                        {{ formatTime12h(empProfile.shift.in_time) }} – {{ formatTime12h(empProfile.shift.out_time) }}
+                                    </span>
+                                </span>
                             </div>
                             <div class="flex justify-between gap-2">
                                 <span class="text-gray-400">Phone</span>
@@ -784,15 +792,19 @@ const formatWeekday = (dateStr) => {
 
 const handleCheckIn = () => {
     const now = new Date();
-    const currentHour = now.getHours();
-    const currentMinute = now.getMinutes();
+    const currentTotalMinutes = now.getHours() * 60 + now.getMinutes();
     const user = typeof page !== 'undefined' ? page.props.auth.user : null;
+    const shift = empProfile.value?.shift || user?.shift || null;
     let isLateTime = false;
 
-    if (user && user.shift_type === 'evening') {
-        isLateTime = (currentHour > 14) || (currentHour === 14 && currentMinute > 10);
+    if (shift && shift.in_time) {
+        const [h, m] = String(shift.in_time).split(':').map((n) => parseInt(n, 10) || 0);
+        const grace = Number(shift.grace_minutes ?? 10);
+        isLateTime = currentTotalMinutes > (h * 60 + m + grace);
+    } else if (user && user.shift_type === 'evening') {
+        isLateTime = currentTotalMinutes > (14 * 60 + 10);
     } else {
-        isLateTime = (currentHour > 9) || (currentHour === 9 && currentMinute > 10);
+        isLateTime = currentTotalMinutes > (9 * 60 + 10);
     }
 
     if (isLateTime && !lateReasonText.value) {
