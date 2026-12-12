@@ -25,7 +25,9 @@ class CompanyController extends Controller
     // নতুন কোম্পানি যুক্ত করার ফর্ম দেখাবে
     public function create()
     {
-        $webApplications = WebApplication::orderBy('name')
+        // Only unassigned web applications can be linked to a new company (exclusive per company)
+        $webApplications = WebApplication::whereDoesntHave('companies')
+            ->orderBy('name')
             ->get(['id', 'name', 'app_url', 'webhook_url', 'is_active', 'description']);
 
         return Inertia::render('Admin/Companies/Create', [
@@ -45,6 +47,24 @@ class CompanyController extends Controller
             'web_application_ids.*' => 'integer|exists:web_applications,id',
         ]);
 
+        $webAppIds = array_values(array_unique(array_map('intval', $request->input('web_application_ids', []))));
+        if (! empty($webAppIds)) {
+            $alreadyLinked = WebApplication::whereIn('id', $webAppIds)
+                ->whereHas('companies')
+                ->with('companies:id,name')
+                ->get();
+
+            if ($alreadyLinked->isNotEmpty()) {
+                $details = $alreadyLinked
+                    ->map(fn ($app) => $app->name . ' (' . ($app->companies->first()?->name ?? 'another company') . ')')
+                    ->implode(', ');
+
+                return back()->withInput()->withErrors([
+                    'web_application_ids' => "Already connected to another company: {$details}. Each web application can only belong to one company.",
+                ]);
+            }
+        }
+
         // ১. নতুন কোম্পানি তৈরি করা
         $company = Company::create([
             'name' => $request->name,
@@ -54,7 +74,6 @@ class CompanyController extends Controller
         ]);
 
         // ১.১ সিলেক্ট করা Web Applications লিংক করা
-        $webAppIds = array_values(array_unique(array_map('intval', $request->input('web_application_ids', []))));
         if (! empty($webAppIds)) {
             $company->webApplications()->sync($webAppIds);
         }
@@ -95,7 +114,12 @@ class CompanyController extends Controller
     // এডিট পেজ দেখাবে
     public function edit(Company $company)
     {
-        $webApplications = WebApplication::orderBy('name')
+        // Show ONLY apps already connected to THIS company OR unassigned apps (never another company's apps)
+        $webApplications = WebApplication::where(function ($q) use ($company) {
+                $q->whereDoesntHave('companies')
+                    ->orWhereHas('companies', fn ($cq) => $cq->where('companies.id', $company->id));
+            })
+            ->orderBy('name')
             ->get(['id', 'name', 'app_url', 'webhook_url', 'is_active', 'description']);
 
         $selectedWebApplicationIds = $company->webApplications()
@@ -123,6 +147,24 @@ class CompanyController extends Controller
             'sync_existing_employees' => 'nullable|boolean',
         ]);
 
+        $newIds = array_values(array_unique(array_map('intval', $request->input('web_application_ids', []))));
+        if (! empty($newIds)) {
+            $takenByOther = WebApplication::whereIn('id', $newIds)
+                ->whereHas('companies', fn ($q) => $q->where('companies.id', '!=', $company->id))
+                ->with('companies:id,name')
+                ->get();
+
+            if ($takenByOther->isNotEmpty()) {
+                $details = $takenByOther
+                    ->map(fn ($app) => $app->name . ' (' . ($app->companies->first()?->name ?? 'another company') . ')')
+                    ->implode(', ');
+
+                return back()->withInput()->withErrors([
+                    'web_application_ids' => "Already connected to another company: {$details}. Each web application can only belong to one company.",
+                ]);
+            }
+        }
+
         $company->update([
             'name' => $request->name,
             'email' => $request->email,
@@ -135,7 +177,6 @@ class CompanyController extends Controller
             ->map(fn ($id) => (int) $id)
             ->all();
 
-        $newIds = array_values(array_unique(array_map('intval', $request->input('web_application_ids', []))));
         $company->webApplications()->sync($newIds);
 
         $newlyAddedIds = array_values(array_diff($newIds, $previousIds));

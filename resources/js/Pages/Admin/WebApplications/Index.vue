@@ -12,11 +12,22 @@
 
         <div class="space-y-6">
             <!-- Info Banner -->
-            <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div v-if="activeCompanyFilter" class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="text-sm text-emerald-900">
+                    <p class="font-bold">Company-Scoped View: {{ activeCompanyFilter.name }}</p>
+                    <p class="text-emerald-700 text-xs mt-1">
+                        Showing ONLY Web Applications exclusively connected to <strong>{{ activeCompanyFilter.name }}</strong>. Other companies' applications are hidden. Any new Web Application added here will automatically connect to {{ activeCompanyFilter.name }}.
+                    </p>
+                </div>
+                <Link :href="route('companies.edit', activeCompanyFilter.id)" class="whitespace-nowrap px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition-colors text-center">
+                    Manage {{ activeCompanyFilter.name }} Links →
+                </Link>
+            </div>
+            <div v-else class="bg-indigo-50 border border-indigo-100 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div class="text-sm text-indigo-900">
-                    <p class="font-bold">External Web Application Integrations (Employee Sync)</p>
+                    <p class="font-bold">External Web Application Integrations (Exclusive Per Company)</p>
                     <p class="text-indigo-700 text-xs mt-1">
-                        Register your external web applications with their API keys and webhook endpoints here. When you create or edit a company and tick a web application, only that company's <code class="bg-white/80 px-1.5 py-0.5 rounded font-mono">/employees</code> data will be synced and updated automatically.
+                        Register your external web applications with their API keys and webhook endpoints here. When you tick a web application for a company during Create/Edit, it becomes exclusive to that company only and will not show or connect for any other company.
                     </p>
                 </div>
                 <Link :href="route('companies.create')" class="whitespace-nowrap px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg shadow-sm transition-colors text-center">
@@ -32,7 +43,7 @@
                             <tr class="bg-gray-50 border-b border-gray-100 text-gray-500 text-xs uppercase tracking-wider">
                                 <th class="p-4 font-semibold">Application & Endpoints</th>
                                 <th class="p-4 font-semibold">API Key & Auth</th>
-                                <th class="p-4 font-semibold">Linked Companies</th>
+                                <th class="p-4 font-semibold">Assigned Company</th>
                                 <th class="p-4 font-semibold">Sync Status</th>
                                 <th class="p-4 font-semibold">Status</th>
                                 <th class="p-4 font-semibold text-right">Actions</th>
@@ -91,7 +102,7 @@
                                             {{ company.name }}
                                         </span>
                                     </div>
-                                    <span v-else class="text-xs text-gray-400 italic">No companies ticked</span>
+                                    <span v-else class="text-xs text-gray-400 italic">Unassigned (Available)</span>
                                 </td>
 
                                 <!-- Sync Status -->
@@ -254,6 +265,10 @@ import { formatDateTime12h } from '@/utils/time';
 
 const props = defineProps({
     webApplications: Array,
+    activeCompanyFilter: {
+        type: Object,
+        default: null,
+    },
     appBaseUrl: String,
 });
 

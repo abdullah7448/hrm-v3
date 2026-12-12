@@ -148,6 +148,39 @@ class BiometricAttendanceTest extends TestCase
         $this->assertSame('17:35:00', $att->check_out);
         $this->assertSame(510, (int) $att->working_minutes);
 
+        // 6b. 1st punch = In Time, 2nd punch (even seconds later) = Out Time; exact same-second replay ignored
+        $this->postJson('/api/biometric/punch', [
+            'cmd' => 'sendlog',
+            'cloudid' => 'P4060645',
+            'record' => [
+                ['enrollid' => 55, 'time' => '2026-12-10 09:00:00', 'verify' => 1],
+                ['enrollid' => 55, 'time' => '2026-12-10 09:00:00', 'verify' => 1],
+                ['enrollid' => 55, 'time' => '2026-12-10 09:00:15', 'verify' => 1],
+            ],
+        ], ['X-BIOMETRIC-SECRET' => $secret])
+            ->assertOk()
+            ->assertJsonPath('summary.processed', 2)
+            ->assertJsonPath('summary.duplicates', 1);
+
+        $attDay2 = Attendance::where('user_id', $empA->id)->where('date', '2026-12-10')->firstOrFail();
+        $this->assertSame('09:00:00', $attDay2->check_in);
+        $this->assertSame('09:00:15', $attDay2->check_out);
+
+        // Later evening punch updates Check-Out to latest time
+        $this->postJson('/api/biometric/punch', [
+            'cmd' => 'sendlog',
+            'cloudid' => 'P4060645',
+            'record' => [
+                ['enrollid' => 55, 'time' => '2026-12-10 18:00:00', 'verify' => 1],
+            ],
+        ], ['X-BIOMETRIC-SECRET' => $secret])
+            ->assertOk()
+            ->assertJsonPath('summary.processed', 1);
+
+        $attDay2->refresh();
+        $this->assertSame('18:00:00', $attDay2->check_out);
+        $this->assertSame(540, (int) $attDay2->working_minutes);
+
         // 7. Strict company isolation: Device under Company B cannot match Company A's employee
         BiometricDevice::create([
             'company_id' => $companyB->id,
@@ -251,13 +284,13 @@ class BiometricAttendanceTest extends TestCase
             ]],
         ], ['X-BIOMETRIC-SECRET' => $secret])->assertOk();
 
-        // 4. Duplicate punch within 2 minutes -> should NOT send another Telegram message
+        // 4. Exact same-timestamp duplicate punch -> should NOT send another Telegram message
         $this->postJson('/api/biometric/punch', [
             'cmd' => 'sendlog',
             'cloudid' => 'P4060645',
             'record' => [[
                 'enrollid' => '871',
-                'time' => '2026-12-10 09:06:00',
+                'time' => '2026-12-10 09:05:00',
                 'mode' => 'FP',
             ]],
         ], ['X-BIOMETRIC-SECRET' => $secret])->assertOk();

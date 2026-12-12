@@ -305,6 +305,13 @@ class EmployeeWebAppSyncService
             ];
         }
 
+        if ($log->company_id && ! $app->companies()->where('companies.id', $log->company_id)->exists()) {
+            return [
+                'success' => false,
+                'message' => 'Cannot retry: this company is no longer connected to this web application.',
+            ];
+        }
+
         $decoded = json_decode($log->request_payload ?? '{}', true);
         if (! is_array($decoded)) {
             $decoded = [];

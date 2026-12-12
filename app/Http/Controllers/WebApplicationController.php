@@ -15,15 +15,49 @@ class WebApplicationController extends Controller
         protected EmployeeWebAppSyncService $syncService
     ) {}
 
+    protected function getScopedCompanyId(): ?int
+    {
+        $activeId = session('active_company_id');
+
+        return $activeId ? (int) $activeId : null;
+    }
+
+    protected function authorizeWebApplicationScope(WebApplication $webApplication): void
+    {
+        $activeCompanyId = $this->getScopedCompanyId();
+        if (! $activeCompanyId) {
+            return;
+        }
+
+        $belongsToActive = $webApplication->companies()
+            ->where('companies.id', $activeCompanyId)
+            ->exists();
+
+        if (! $belongsToActive) {
+            abort(403, 'This Web Application does not belong to the currently selected company.');
+        }
+    }
+
     public function index()
     {
-        $webApplications = WebApplication::with(['companies:id,name'])
+        $activeCompanyId = $this->getScopedCompanyId();
+        $activeCompanyFilter = $activeCompanyId
+            ? Company::find($activeCompanyId, ['id', 'name'])
+            : null;
+
+        $query = WebApplication::with(['companies:id,name'])
             ->withCount(['companies', 'syncLogs'])
-            ->latest()
-            ->get();
+            ->latest();
+
+        if ($activeCompanyId) {
+            $query->whereHas('companies', fn ($q) => $q->where('companies.id', $activeCompanyId));
+        }
+
+        $webApplications = $query->get();
 
         return Inertia::render('Admin/WebApplications/Index', [
             'webApplications' => $webApplications,
+            'activeCompanyFilter' => $activeCompanyFilter,
             'appBaseUrl' => rtrim(url('/'), '/'),
         ]);
     }
@@ -42,7 +76,12 @@ class WebApplicationController extends Controller
         $validated['slug'] = WebApplication::generateUniqueSlug($validated['name']);
         $validated['custom_headers'] = $this->normalizeCustomHeaders($request->input('custom_headers', []));
 
-        WebApplication::create($validated);
+        $webApplication = WebApplication::create($validated);
+
+        // If created while managing a specific company, link exclusively to that company
+        if ($activeCompanyId = $this->getScopedCompanyId()) {
+            $webApplication->companies()->sync([$activeCompanyId]);
+        }
 
         return redirect()
             ->route('web-applications.index')
@@ -51,6 +90,7 @@ class WebApplicationController extends Controller
 
     public function edit(WebApplication $webApplication)
     {
+        $this->authorizeWebApplicationScope($webApplication);
         $webApplication->load('companies:id,name');
 
         return Inertia::render('Admin/WebApplications/Edit', [
@@ -61,6 +101,7 @@ class WebApplicationController extends Controller
 
     public function update(Request $request, WebApplication $webApplication)
     {
+        $this->authorizeWebApplicationScope($webApplication);
         $validated = $this->validatePayload($request, $webApplication->id);
         if ($validated['name'] !== $webApplication->name) {
             $validated['slug'] = WebApplication::generateUniqueSlug($validated['name'], $webApplication->id);
@@ -76,6 +117,7 @@ class WebApplicationController extends Controller
 
     public function destroy(WebApplication $webApplication)
     {
+        $this->authorizeWebApplicationScope($webApplication);
         $name = $webApplication->name;
         $webApplication->delete();
 
@@ -86,6 +128,7 @@ class WebApplicationController extends Controller
 
     public function toggleStatus(WebApplication $webApplication)
     {
+        $this->authorizeWebApplicationScope($webApplication);
         $webApplication->update([
             'is_active' => ! $webApplication->is_active,
         ]);
@@ -97,6 +140,7 @@ class WebApplicationController extends Controller
 
     public function testConnection(WebApplication $webApplication)
     {
+        $this->authorizeWebApplicationScope($webApplication);
         $result = $this->syncService->testConnection($webApplication);
 
         if ($result['success']) {
@@ -108,6 +152,7 @@ class WebApplicationController extends Controller
 
     public function syncAll(WebApplication $webApplication)
     {
+        $this->authorizeWebApplicationScope($webApplication);
         if (! $webApplication->is_active) {
             return back()->with('error', "'{$webApplication->name}' is currently inactive. Activate it first to sync.");
         }
@@ -145,6 +190,7 @@ class WebApplicationController extends Controller
 
     public function logs(Request $request, WebApplication $webApplication)
     {
+        $this->authorizeWebApplicationScope($webApplication);
         $query = $webApplication->syncLogs()
             ->with(['company:id,name', 'user:id,name,email,emp_id'])
             ->latest();
@@ -174,6 +220,9 @@ class WebApplicationController extends Controller
 
     public function retryLog(WebApplicationSyncLog $log)
     {
+        if ($log->webApplication) {
+            $this->authorizeWebApplicationScope($log->webApplication);
+        }
         $result = $this->syncService->retryLog($log);
 
         if (! empty($result['success'])) {

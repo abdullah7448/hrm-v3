@@ -39,7 +39,7 @@
                             <div>
                                 <label class="block text-sm font-bold text-gray-800">Connected Web Applications (Employee Data Sync)</label>
                                 <p class="text-xs text-gray-500 mt-0.5">
-                                    Tick the web applications that should receive ONLY this company's <code class="bg-gray-100 px-1 rounded">/employees</code> data. Any create, edit, or update will sync automatically.
+                                    Tick available (unassigned) web applications for this company. Each web application is <strong>exclusive to one company</strong> and will not appear or connect for any other company.
                                 </p>
                             </div>
                             <div v-if="webApplications && webApplications.length" class="flex items-center gap-2 text-xs">
@@ -86,8 +86,8 @@
                         </div>
 
                         <div v-else class="bg-gray-50 border border-dashed border-gray-300 rounded-xl p-5 text-center">
-                            <p class="text-sm text-gray-600 font-medium">No web applications added yet.</p>
-                            <p class="text-xs text-gray-500 mt-1">Add your external web applications first to link them with companies.</p>
+                            <p class="text-sm text-gray-600 font-medium">No unassigned web applications available.</p>
+                            <p class="text-xs text-gray-500 mt-1">All existing web applications are already assigned to other companies, or none have been created yet.</p>
                             <Link :href="route('web-applications.create')" class="inline-block mt-3 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg">
                                 + Add Web Application
                             </Link>

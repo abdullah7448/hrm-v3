@@ -44,7 +44,7 @@
                             <div>
                                 <label class="block text-sm font-bold text-gray-800">Connected Web Applications (Employee Data Sync)</label>
                                 <p class="text-xs text-gray-500 mt-0.5">
-                                    Tick which web applications receive ONLY {{ company.name }}'s <code class="bg-gray-100 px-1 rounded">/employees</code> data.
+                                    Only web applications assigned to <strong>{{ company.name }}</strong> or unassigned apps are shown here. Apps connected to other companies are hidden.
                                 </p>
                             </div>
                             <div v-if="webApplications && webApplications.length" class="flex items-center gap-2 text-xs">
@@ -98,11 +98,13 @@
                         </div>
 
                         <div v-else class="bg-gray-50 border border-dashed border-gray-300 rounded-xl p-5 text-center">
-                            <p class="text-sm text-gray-600 font-medium">No web applications registered yet.</p>
+                            <p class="text-sm text-gray-600 font-medium">No available web applications for {{ company.name }}.</p>
+                            <p class="text-xs text-gray-500 mt-1">Web applications linked to other companies are exclusive to them.</p>
                             <Link :href="route('web-applications.create')" class="inline-block mt-3 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg">
                                 + Add Web Application
                             </Link>
                         </div>
+                        <div v-if="form.errors.web_application_ids" class="text-red-500 text-xs mt-2">{{ form.errors.web_application_ids }}</div>
                     </div>
 
                     <div class="flex justify-end pt-4 border-t border-gray-100">
