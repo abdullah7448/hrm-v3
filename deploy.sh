@@ -13,6 +13,8 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$PROJECT_DIR"
+chmod +x "$PROJECT_DIR/deploy.sh" 2>/dev/null || true
+export COMPOSER_ALLOW_SUPERUSER=1
 
 # Colors for clean output
 GREEN='\033[0;32m'
@@ -129,7 +131,7 @@ ok "Migrations up to date."
 
 # 5. Frontend dependencies & Vite production build
 if [[ -n "$NPM_BIN" ]]; then
-    if [[ "$FORCE_FULL" == true ]] || [[ ! -d node_modules ]] || echo "$CHANGED_FILES" | grep -qE '^package(-lock)?\.json$'; then
+    if [[ "$FORCE_FULL" == true ]] || [[ ! -x node_modules/.bin/vite ]] || echo "$CHANGED_FILES" | grep -qE '^package(-lock)?\.json$'; then
         step "Installing npm dependencies..."
         if [[ -f package-lock.json ]]; then
             "$NPM_BIN" ci --no-audit --no-fund || "$NPM_BIN" install --no-audit --no-fund
@@ -140,7 +142,7 @@ if [[ -n "$NPM_BIN" ]]; then
     fi
 
     step "Building Vite frontend assets (npm run build)..."
-    "$NPM_BIN" run build
+    NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=1536}" "$NPM_BIN" run build
     ok "Frontend assets built."
 else
     warn "npm not found in PATH — skipping frontend build."
