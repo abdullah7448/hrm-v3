@@ -10,16 +10,15 @@ class RolesAndAdminSeeder extends Seeder
 {
     public function run(): void
     {
-        // ১. রোলগুলো তৈরি করা
+
         $roles = ['Super Admin', 'Company Admin', 'Employee', 'Candidate'];
 
         foreach ($roles as $role) {
             Role::firstOrCreate(['name' => $role]);
         }
 
-        // ২. ডিফল্ট সুপার অ্যাডমিন তৈরি করা
         $admin = User::firstOrCreate([
-            'email' => 'admin@whexsoft.com' // আপনি আপনার পছন্দমতো ইমেইল দিতে পারেন
+            'email' => 'admin@whexsoft.com'
         ], [
             'name' => 'Super Admin',
             'password' => Hash::make('password123'),
