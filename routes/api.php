@@ -15,6 +15,9 @@ Route::prefix('biometric')->group(function () {
     Route::post('/punch', [BiometricWebhookController::class, 'punch']);
 });
 
+// Secret-protected HTTP Cron endpoint for 24/7 Tipsoi Cloud Auto-Sync
+Route::match(['get', 'post'], '/cron/tipsoi-sync', [BiometricWebhookController::class, 'cronTipsoiSync']);
+
 // ==========================================
 // External Web Application Scoped Employee API (API Key Auth)
 // Returns ONLY /employees of companies ticked for the authenticated Web App

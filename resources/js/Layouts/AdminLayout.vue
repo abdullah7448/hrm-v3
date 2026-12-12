@@ -350,6 +350,10 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { ref, computed, watch } from 'vue';
 import { swalSuccess, swalError } from '@/utils/swal';
+import { useTipsoiAutoSync } from '@/composables/useTipsoiAutoSync';
+
+// Global throttled Tipsoi Cloud auto-sync across all logged-in pages (every 20s)
+useTipsoiAutoSync();
 
 const page = usePage();
 const sidebarOpen = ref(false); // Mobile sidebar toggle state

@@ -868,11 +868,15 @@ const fetchLiveFeed = async (manual = false) => {
     }
 };
 
+const handleTipsoiSynced = () => fetchLiveFeed(true);
+
 onMounted(() => {
+    window.addEventListener('tipsoi:synced', handleTipsoiSynced);
     pollTimer = setInterval(() => fetchLiveFeed(false), 2000);
 });
 
 onUnmounted(() => {
+    window.removeEventListener('tipsoi:synced', handleTipsoiSynced);
     if (pollTimer) clearInterval(pollTimer);
     if (bannerTimer) clearTimeout(bannerTimer);
 });

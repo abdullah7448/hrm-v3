@@ -22,10 +22,11 @@
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 : 'bg-gray-100 text-gray-500 border-gray-200'"
                             class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold border transition"
-                            title="Auto-refresh attendance every 5 seconds when biometric punches arrive"
+                            title="Automatically pulls new Tipsoi punches every 20 seconds and refreshes live attendance"
                         >
                             <span class="w-2 h-2 rounded-full" :class="isLiveSync ? 'bg-emerald-500 animate-ping' : 'bg-gray-400'"></span>
-                            <span>{{ isLiveSync ? 'Live Auto-Sync ON' : 'Auto-Sync Paused' }}</span>
+                            <span>{{ isLiveSync ? 'Auto-Sync ON' : 'Auto-Sync Paused' }}</span>
+                            <span v-if="isLiveSync && lastAutoSyncTimeLabel" class="text-[11px] font-semibold text-emerald-600/80 ml-1">({{ lastAutoSyncTimeLabel }})</span>
                         </button>
 
                         <button
@@ -259,8 +260,23 @@ import { usePage, Link, router } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { swalConfirm, swalSuccess, swalError, swalWarning } from '@/utils/swal';
 import { formatTime12h } from '@/utils/time';
+import { useTipsoiAutoSync } from '@/composables/useTipsoiAutoSync';
 
 const page = usePage();
+const { lastAutoSyncedAt } = useTipsoiAutoSync();
+const lastAutoSyncTimeLabel = computed(() => {
+    if (!lastAutoSyncedAt.value) return '';
+    try {
+        return new Date(lastAutoSyncedAt.value).toLocaleTimeString('en-US', {
+            hour: 'numeric',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: true,
+        });
+    } catch {
+        return '';
+    }
+});
 const attendanceList = computed(() => page.props.attendanceList || []);
 const summary = computed(() => page.props.summary || {});
 const todayDate = computed(() => page.props.todayDate);
@@ -276,18 +292,30 @@ const searchQuery = ref('');
 const isLiveSync = ref(true);
 let liveSyncTimer = null;
 
+const reloadAttendanceProps = () => {
+    router.reload({
+        only: ['attendanceList', 'summary'],
+        preserveScroll: true,
+        preserveState: true,
+    });
+};
+
+const handleTipsoiSynced = () => {
+    if (isLiveSync.value) {
+        reloadAttendanceProps();
+    }
+};
+
 onMounted(() => {
+    window.addEventListener('tipsoi:synced', handleTipsoiSynced);
     liveSyncTimer = setInterval(() => {
         if (!isLiveSync.value || document.hidden) return;
-        router.reload({
-            only: ['attendanceList', 'summary'],
-            preserveScroll: true,
-            preserveState: true,
-        });
+        reloadAttendanceProps();
     }, 5000);
 });
 
 onUnmounted(() => {
+    window.removeEventListener('tipsoi:synced', handleTipsoiSynced);
     if (liveSyncTimer) clearInterval(liveSyncTimer);
 });
 

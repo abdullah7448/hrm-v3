@@ -176,6 +176,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/attendance/check-in', [AttendanceController::class, 'checkIn'])->name('attendance.check-in');
     Route::post('/attendance/check-out', [AttendanceController::class, 'checkOut'])->name('attendance.check-out');
     Route::post('/attendance/{id}/update-reason', [AttendanceController::class, 'updateLateReason'])->name('attendance.update-reason');
+    Route::post('/attendance/auto-sync-tipsoi', [AttendanceController::class, 'autoSyncTipsoi'])->name('attendance.auto-sync-tipsoi');
     Route::get('/my-attendance', [AttendanceController::class, 'myAttendance'])->name('my-attendance');
 
     // My Tasks, Work Updates & Monthly Score (own account only)

@@ -473,26 +473,32 @@ class AttendanceController extends Controller
         return back()->with('success', 'Late arrival approved successfully! Fine waived.');
     }
 
-    // 🟢 ৭. Admin: Manual Button Trigger for `php artisan tipsoi:sync-attendance`
-    public function syncTipsoiAttendance(Request $request)
+    // 🟢 ৭. Admin: Manual Button Trigger for Tipsoi Cloud Sync
+    public function syncTipsoiAttendance(Request $request, \App\Services\TipsoiSyncService $tipsoiSync)
     {
-        try {
-            // Jodi kono specific date pass kora hoy, othoba incremental sync_time diye run hobe
-            $params = [];
-            if ($request->filled('date')) {
-                $params['--date'] =$request->input('date');
-            }
+        $forcedDate = $request->filled('date') ? (string) $request->input('date') : null;
+        $result = $tipsoiSync->sync($forcedDate, 30, false);
 
-            $exitCode = \Illuminate\Support\Facades\Artisan::call('tipsoi:sync-attendance', $params);
-            $output = trim(\Illuminate\Support\Facades\Artisan::output());
-
-            if ($exitCode !== 0) {
-                return back()->with('error', $output ?: 'Tipsoi Cloud API sync failed. Set TIPSOI_API_TOKEN in .env or use Direct Biometric WebSocket.');
-            }
-
-            return back()->with('success', $output ?: 'Tipsoi machine attendance synced successfully!');
-        } catch (\Exception $e) {             \Illuminate\Support\Facades\Log::error('Manual Tipsoi Sync Failed: ' .$e->getMessage());
-            return back()->with('error', 'Failed to sync Tipsoi attendance: ' . $e->getMessage());
+        if (! ($result['status'] ?? false)) {
+            return back()->with('error', $result['message'] ?: 'Tipsoi Cloud API sync failed. Set TIPSOI_API_TOKEN in .env or use Direct Biometric WebSocket.');
         }
+
+        return back()->with('success', $result['message'] ?: 'Tipsoi machine attendance synced successfully!');
+    }
+
+    // 🟢 ৮. Automatic Throttled Background Sync (Called automatically by open dashboard/attendance tabs every 20s)
+    public function autoSyncTipsoi(Request $request, \App\Services\TipsoiSyncService $tipsoiSync)
+    {
+        $result = $tipsoiSync->syncIfDue(20);
+
+        return response()->json([
+            'status' => (bool) ($result['status'] ?? false),
+            'configured' => (bool) ($result['configured'] ?? false),
+            'throttled' => (bool) ($result['throttled'] ?? false),
+            'skipped' => (bool) ($result['skipped'] ?? false),
+            'processed' => (int) ($result['processed'] ?? 0),
+            'changes' => (int) ($result['changes'] ?? 0),
+            'last_synced_at' => $result['last_synced_at'] ?? null,
+        ]);
     }
 }

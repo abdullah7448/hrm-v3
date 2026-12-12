@@ -72,4 +72,17 @@ class BiometricWebhookController extends Controller
             'summary' => $result,
         ]);
     }
+
+    /**
+     * Secret-protected HTTP cron trigger for 24/7 Tipsoi auto-sync (cPanel Cron / external cron).
+     */
+    public function cronTipsoiSync(Request $request, \App\Services\TipsoiSyncService $tipsoiSync)
+    {
+        $this->verifySecret($request);
+
+        $forcedDate = $request->filled('date') ? (string) $request->input('date') : null;
+        $result = $tipsoiSync->sync($forcedDate, 25, true);
+
+        return response()->json($result, ($result['status'] ?? false) ? 200 : 500);
+    }
 }
