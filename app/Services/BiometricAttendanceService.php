@@ -333,9 +333,9 @@ class BiometricAttendanceService
                 'device_identifier' => $device->cloud_id,
             ];
 
-            if (! $attendance->check_out && $existingCheckIn->gt($punchTime)) {
+            if (! $attendance->check_out && $existingCheckIn->gt($punchTime->copy()->addMinutes(2))) {
                 $updateData['check_out'] = $attendance->check_in;
-                $updateData['working_minutes'] = (int) round(abs($punchTime->diffInMinutes($existingCheckIn)));
+                $updateData['working_minutes'] = (int) round($punchTime->diffInMinutes($existingCheckIn));
             }
 
             $attendance->update($updateData);
@@ -351,21 +351,21 @@ class BiometricAttendanceService
             ];
         }
 
-        // Case B: Exact same-timestamp replay of Check-In is ignored; any 2nd punch after Check-In becomes Check-Out
-        if ($punchTime->equalTo($existingCheckIn)) {
+        // Case B: Duplicate punch within 2 minutes of check-in
+        if ($punchTime->lte($existingCheckIn->copy()->addMinutes(2))) {
             return [
                 'status' => 'ignored_duplicate',
-                'message' => "Ignored duplicate punch for {$user->name} at the exact same time as Check-In.",
+                'message' => "Ignored duplicate punch for {$user->name} within 2 minutes of Check-In.",
             ];
         }
 
-        // Case C: 2nd (or later) punch -> Check-Out
+        // Case C: Later punch -> Check-Out
         $existingCheckOut = $attendance->check_out
             ? Carbon::parse($attendance->date . ' ' . $attendance->check_out)
             : null;
 
-        if (! $existingCheckOut || $punchTime->gt($existingCheckOut)) {
-            $workingMinutes = (int) round(abs($existingCheckIn->diffInMinutes($punchTime)));
+        if (! $existingCheckOut || $punchTime->gte($existingCheckOut)) {
+            $workingMinutes = (int) round($existingCheckIn->diffInMinutes($punchTime));
 
             $attendance->update([
                 'check_out' => $time,

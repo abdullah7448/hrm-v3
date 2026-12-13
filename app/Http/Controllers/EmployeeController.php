@@ -384,7 +384,7 @@ class EmployeeController extends Controller
         $employee = User::create($data);
         $employee->assignRole('Employee');
 
-        app(EmployeeWebAppSyncService::class)->syncEmployeeCreated($employee);
+        app(EmployeeWebAppSyncService::class)->syncEmployeeCreated($employee->fresh(), 'password123');
 
         // Tipsoi API Sync for Store
         try {

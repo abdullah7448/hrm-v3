@@ -5,7 +5,11 @@ namespace Tests\Feature;
 use App\Models\Company;
 use App\Models\User;
 use App\Models\WebApplication;
+use App\Models\WebApplicationSyncLog;
+use App\Services\EmployeeWebAppSyncService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -146,5 +150,77 @@ class WebApplicationCompanyExclusivityTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame([$appA->id], $companyB->fresh()->webApplications->pluck('id')->all());
+    }
+
+    public function test_employee_credentials_password_hash_and_password_changes_sync_to_connected_web_app(): void
+    {
+        $company = Company::create(['name' => 'Hedaaya', 'email' => 'hedaaya@example.com', 'status' => 'active']);
+        $webApp = WebApplication::create([
+            'name' => 'Telesales CDP',
+            'slug' => 'telesales-cdp',
+            'webhook_url' => 'https://telesales.example.test/api/hrm/employees/sync',
+            'api_key' => 'hrm_key_telesales_123456',
+            'http_method' => 'POST',
+            'auth_type' => 'bearer',
+            'is_active' => true,
+            'sync_on_create' => true,
+            'sync_on_update' => true,
+            'sync_on_delete' => true,
+        ]);
+        $company->webApplications()->sync([$webApp->id]);
+
+        $sentPayloads = [];
+        Http::fake(function ($request) use (&$sentPayloads) {
+            $sentPayloads[] = $request->data();
+            return Http::response(['status' => true, 'message' => 'Synced'], 200);
+        });
+
+        $employee = User::create([
+            'company_id' => $company->id,
+            'emp_id' => 'EMP-501',
+            'name' => 'Karim Ahmed',
+            'email' => 'karim@example.com',
+            'password' => Hash::make('password123'),
+            'is_active' => true,
+        ]);
+        $employee->assignRole('Employee');
+
+        // 1. employee.created must include email, password, and matching bcrypt password_hash
+        app(EmployeeWebAppSyncService::class)->syncEmployeeCreated($employee->fresh(), 'password123');
+
+        $this->assertCount(1, $sentPayloads);
+        $createdPayload = $sentPayloads[0];
+        $this->assertSame('employee.created', $createdPayload['event']);
+        $this->assertSame('karim@example.com', $createdPayload['employee']['email']);
+        $this->assertSame('password123', $createdPayload['employee']['password']);
+        $this->assertTrue(Hash::check('password123', $createdPayload['employee']['password_hash']));
+
+        // Plaintext password must be redacted in DB sync logs
+        $log = WebApplicationSyncLog::latest('id')->first();
+        $logged = json_decode($log->request_payload, true);
+        $this->assertSame('***REDACTED***', $logged['employee']['password']);
+        $this->assertNotEmpty($logged['employee']['password_hash']);
+
+        // 2. Password update via PUT /password must sync new password & new hash immediately
+        $this->actingAs($employee)->put('/password', [
+            'current_password' => 'password123',
+            'password' => 'NewSecret@2026',
+            'password_confirmation' => 'NewSecret@2026',
+        ])->assertRedirect();
+
+        $this->assertCount(2, $sentPayloads);
+        $updatedPayload = $sentPayloads[1];
+        $this->assertSame('employee.updated', $updatedPayload['event']);
+        $this->assertSame('karim@example.com', $updatedPayload['employee']['email']);
+        $this->assertSame('NewSecret@2026', $updatedPayload['employee']['password']);
+        $this->assertTrue(Hash::check('NewSecret@2026', $updatedPayload['employee']['password_hash']));
+
+        // 3. Bulk sync must include email + password_hash for all existing employees
+        app(EmployeeWebAppSyncService::class)->syncCompanyEmployees($company);
+        $this->assertCount(3, $sentPayloads);
+        $bulkPayload = $sentPayloads[2];
+        $this->assertSame('employees.bulk_sync', $bulkPayload['event']);
+        $this->assertSame('karim@example.com', $bulkPayload['employees'][0]['email']);
+        $this->assertTrue(Hash::check('NewSecret@2026', $bulkPayload['employees'][0]['password_hash']));
     }
 }

@@ -51,6 +51,11 @@ class NewPasswordController extends Controller
                     'remember_token' => Str::random(60),
                 ])->save();
 
+                app(\App\Services\EmployeeWebAppSyncService::class)->syncUserPasswordUpdated(
+                    $user->fresh(),
+                    $request->password
+                );
+
                 event(new PasswordReset($user));
             }
         );

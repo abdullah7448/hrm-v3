@@ -33,14 +33,15 @@ class EmployeeWebAppSyncService
         ];
     }
 
-    public function formatEmployee(User $employee): array
+    public function formatEmployee(User $employee, ?string $plainPassword = null): array
     {
-        return [
+        $data = [
             'id' => $employee->id,
             'company_id' => $employee->company_id,
             'emp_id' => $employee->emp_id,
             'name' => $employee->name,
             'email' => $employee->email,
+            'password_hash' => $employee->getAuthPassword(),
             'phone' => $employee->phone,
             'designation' => $employee->designation,
             'department' => $employee->department,
@@ -60,6 +61,12 @@ class EmployeeWebAppSyncService
             'created_at' => $employee->created_at?->toIso8601String(),
             'updated_at' => $employee->updated_at?->toIso8601String(),
         ];
+
+        if ($plainPassword !== null && $plainPassword !== '') {
+            $data['password'] = $plainPassword;
+        }
+
+        return $data;
     }
 
     public function getCompanyEmployees(Company $company): Collection
@@ -72,22 +79,38 @@ class EmployeeWebAppSyncService
             ->get();
     }
 
-    public function syncEmployeeCreated(User $employee): array
+    public function syncEmployeeCreated(User $employee, ?string $plainPassword = null): array
     {
         if (! $this->isSyncableEmployee($employee)) {
             return [];
         }
 
-        return $this->dispatchEmployeeEvent($employee, 'employee.created');
+        return $this->dispatchEmployeeEvent($employee, 'employee.created', [], $plainPassword);
     }
 
-    public function syncEmployeeUpdated(User $employee, array $previous = []): array
+    public function syncEmployeeUpdated(User $employee, array $previous = [], ?string $plainPassword = null): array
     {
         if (! $this->isSyncableEmployee($employee)) {
             return [];
         }
 
-        return $this->dispatchEmployeeEvent($employee, 'employee.updated', $previous);
+        return $this->dispatchEmployeeEvent($employee, 'employee.updated', $previous, $plainPassword);
+    }
+
+    public function syncUserPasswordUpdated(User $user, ?string $plainPassword = null): array
+    {
+        if ($this->isSyncableEmployee($user)) {
+            return $this->syncEmployeeUpdated($user, ['password_changed' => true], $plainPassword);
+        }
+
+        if ($user->company_id && $user->hasRole('Company Admin')) {
+            $company = Company::find($user->company_id);
+            if ($company) {
+                return $this->syncCompanyCreated($company, $user, $plainPassword);
+            }
+        }
+
+        return [];
     }
 
     public function syncEmployeeStatusUpdated(User $employee, ?string $previousStatus = null): array
@@ -110,7 +133,7 @@ class EmployeeWebAppSyncService
         return $this->dispatchEmployeeEvent($employee, 'employee.deleted');
     }
 
-    public function syncCompanyCreated(Company $company, User $adminUser, string $plainPassword = 'password123', ?Collection $specificApps = null): array
+    public function syncCompanyCreated(Company $company, User $adminUser, ?string $plainPassword = 'password123', ?Collection $specificApps = null): array
     {
         $apps = $specificApps
             ? $specificApps->filter(fn (WebApplication $app) => $app->is_active && filled($app->webhook_url))
@@ -126,6 +149,19 @@ class EmployeeWebAppSyncService
 
         $results = [];
 
+        $adminPayload = [
+            'id' => $adminUser->id,
+            'company_id' => $company->id,
+            'name' => $adminUser->name,
+            'email' => $adminUser->email,
+            'password_hash' => $adminUser->getAuthPassword(),
+            'role' => 'Company Admin',
+            'is_active' => (bool) $adminUser->is_active,
+        ];
+        if ($plainPassword !== null && $plainPassword !== '') {
+            $adminPayload['password'] = $plainPassword;
+        }
+
         foreach ($apps as $app) {
             $payload = [
                 'event' => 'company.created',
@@ -137,15 +173,7 @@ class EmployeeWebAppSyncService
                     'slug' => $app->slug,
                 ],
                 'company' => $this->formatCompany($company),
-                'admin_user' => [
-                    'id' => $adminUser->id,
-                    'company_id' => $company->id,
-                    'name' => $adminUser->name,
-                    'email' => $adminUser->email,
-                    'password' => $plainPassword,
-                    'role' => 'Company Admin',
-                    'is_active' => (bool) $adminUser->is_active,
-                ],
+                'admin_user' => $adminPayload,
             ];
 
             $results[] = $this->sendRequest($app, 'company.created', $payload, $company->id, $adminUser->id);
@@ -322,7 +350,7 @@ class EmployeeWebAppSyncService
         return $this->sendRequest($app, $log->event, $decoded, $log->company_id, $log->user_id);
     }
 
-    protected function dispatchEmployeeEvent(User $employee, string $event, array $extra = []): array
+    protected function dispatchEmployeeEvent(User $employee, string $event, array $extra = [], ?string $plainPassword = null): array
     {
         $company = $employee->relationLoaded('company')
             ? $employee->company
@@ -349,7 +377,7 @@ class EmployeeWebAppSyncService
             return [];
         }
 
-        $employeeData = $this->formatEmployee($employee);
+        $employeeData = $this->formatEmployee($employee, $plainPassword);
         $companyData = $this->formatCompany($company);
 
         $results = [];
@@ -394,7 +422,7 @@ class EmployeeWebAppSyncService
         $timeout = max(3, min(60, (int) ($app->timeout_seconds ?: 15)));
         $endpointUrl = $app->webhook_url;
 
-        $logPayload = $payload;
+        $logPayload = $this->redactSecretsForLog($payload);
         $requestPayload = $payload;
 
         $headers = [
@@ -504,6 +532,25 @@ class EmployeeWebAppSyncService
                 : ($errorMessage ?: 'Sync failed.'),
             'log_id' => $log->id,
         ];
+    }
+
+    protected function redactSecretsForLog(array $payload): array
+    {
+        if (isset($payload['admin_user']['password'])) {
+            $payload['admin_user']['password'] = '***REDACTED***';
+        }
+        if (isset($payload['employee']['password'])) {
+            $payload['employee']['password'] = '***REDACTED***';
+        }
+        if (isset($payload['employees']) && is_array($payload['employees'])) {
+            foreach ($payload['employees'] as $idx => $emp) {
+                if (is_array($emp) && isset($emp['password'])) {
+                    $payload['employees'][$idx]['password'] = '***REDACTED***';
+                }
+            }
+        }
+
+        return $payload;
     }
 
     protected function publicFileUrl(?string $path): ?string

@@ -297,7 +297,7 @@ class BiometricController extends Controller
             return back()->with('success', 'Test punch processed & recorded into Attendance!');
         }
         if ($result['duplicates'] > 0) {
-            return back()->with('success', 'Duplicate punch ignored (exact same timestamp already recorded).');
+            return back()->with('success', 'Test punch received (ignored as duplicate within 2 minutes of check-in).');
         }
 
         return back()->with('error', 'Test punch received, but device or Enroll ID did not match. Check Live Logs below.');

@@ -227,14 +227,14 @@ class TipsoiSyncService
                                 'sync_time' => $syncTime,
                             ];
 
-                            if (! $attendance->check_out && $existingCheckIn->gt($punchDateTime)) {
+                            if (! $attendance->check_out && $existingCheckIn->gt($punchDateTime->copy()->addMinutes(2))) {
                                 $updateData['check_out'] = $attendance->check_in;
                                 $updateData['working_minutes'] = (int) round(abs($punchDateTime->diffInMinutes($existingCheckIn)));
                             }
 
                             $attendance->update($updateData);
                             $changeType = 'check_in';
-                        } elseif ($punchDateTime->gt($existingCheckIn)) {
+                        } elseif ($punchDateTime->gt($existingCheckIn->copy()->addMinutes(2))) {
                             $existingCheckOut = $attendance->check_out
                                 ? Carbon::parse($attendance->date . ' ' . $attendance->check_out)
                                 : null;

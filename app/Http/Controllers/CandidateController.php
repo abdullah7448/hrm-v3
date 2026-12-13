@@ -104,9 +104,9 @@ class CandidateController extends Controller
 
         $syncService = app(EmployeeWebAppSyncService::class);
         if ($employee->wasRecentlyCreated) {
-            $syncService->syncEmployeeCreated($employee->fresh());
+            $syncService->syncEmployeeCreated($employee->fresh(), 'password123');
         } else {
-            $syncService->syncEmployeeUpdated($employee->fresh());
+            $syncService->syncEmployeeUpdated($employee->fresh(), [], 'password123');
         }
 
         // 🟢 4. Tipsoi API Sync (Jate machine-eo sathe sathe sync hoye jay)

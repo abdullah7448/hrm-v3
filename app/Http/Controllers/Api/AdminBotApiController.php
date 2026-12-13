@@ -444,8 +444,9 @@ class AdminBotApiController extends Controller
 
         $data = $request->only('name', 'email', 'phone', 'emp_id', 'designation', 'department', 'basic_salary', 'shift_type', 'is_active', 'tipsoi_identifier', 'rfid');
         
+        $plainPassword = $request->password ?? 'password123';
         $data['company_id'] = $company->id;
-        $data['password'] = Hash::make($request->password ?? 'password123');
+        $data['password'] = Hash::make($plainPassword);
         $data['emp_id'] = $request->emp_id ?? 'EMP-' . rand(100000, 999999);
         $data['is_active'] = $request->is_active ?? true;
 
@@ -459,7 +460,7 @@ class AdminBotApiController extends Controller
         $employee->assignRole('Employee');
 
         $this->syncUserToTipsoi($employee, $request->file('photo'));
-        app(EmployeeWebAppSyncService::class)->syncEmployeeCreated($employee);
+        app(EmployeeWebAppSyncService::class)->syncEmployeeCreated($employee->fresh(), $plainPassword);
 
         return response()->json(['status' => true, 'message' => 'Employee created and synced', 'employee' => $employee]);
     }
@@ -735,9 +736,9 @@ class AdminBotApiController extends Controller
         $this->syncUserToTipsoi($employee);
         $syncService = app(EmployeeWebAppSyncService::class);
         if ($employee->wasRecentlyCreated) {
-            $syncService->syncEmployeeCreated($employee->fresh());
+            $syncService->syncEmployeeCreated($employee->fresh(), 'password123');
         } else {
-            $syncService->syncEmployeeUpdated($employee->fresh());
+            $syncService->syncEmployeeUpdated($employee->fresh(), [], 'password123');
         }
 
         return response()->json(['status' => true, 'message' => "Candidate approved as Employee!", 'employee' => $employee]);

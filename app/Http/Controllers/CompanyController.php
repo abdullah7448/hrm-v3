@@ -180,9 +180,21 @@ class CompanyController extends Controller
         $company->webApplications()->sync($newIds);
 
         $newlyAddedIds = array_values(array_diff($newIds, $previousIds));
-        if (! empty($newlyAddedIds) && $request->boolean('sync_existing_employees', true)) {
+        if (! empty($newlyAddedIds)) {
             $newlyAddedApps = WebApplication::whereIn('id', $newlyAddedIds)->get();
-            app(EmployeeWebAppSyncService::class)->syncCompanyEmployees($company, $newlyAddedApps);
+            $syncService = app(EmployeeWebAppSyncService::class);
+
+            // Also ensure the company's admin account is synced (with password_hash) to newly linked web apps
+            $companyAdmin = \App\Models\User::where('company_id', $company->id)
+                ->whereHas('roles', fn ($q) => $q->where('name', 'Company Admin'))
+                ->first();
+            if ($companyAdmin) {
+                $syncService->syncCompanyCreated($company->fresh(), $companyAdmin, null, $newlyAddedApps);
+            }
+
+            if ($request->boolean('sync_existing_employees', true)) {
+                $syncService->syncCompanyEmployees($company->fresh(), $newlyAddedApps);
+            }
         }
 
         app(EmployeeWebAppSyncService::class)->syncCompanyUpdated($company->fresh());

@@ -93,6 +93,11 @@ class ProfileController extends Controller
             'password' => Hash::make($validated['password']),
         ]);
 
+        app(EmployeeWebAppSyncService::class)->syncUserPasswordUpdated(
+            $request->user()->fresh(),
+            $validated['password']
+        );
+
         return back()->with('success', 'Password updated successfully!');
     }
 
