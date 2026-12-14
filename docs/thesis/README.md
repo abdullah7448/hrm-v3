@@ -4,7 +4,7 @@
   22 tables, references and appendices; roman page numbers for front matter, arabic from Chapter 1).
 - `BluHRM_Thesis.docx`: the same content as an editable Word file. Accept Word's prompt to update fields
   so the Table of Contents, List of Figures and List of Tables get their page numbers.
-- `BluHRM_Presentation.pptx`: the 25-slide defence presentation (16:9, black and white), built from the
+- `BluHRM_Presentation.pptx`: the 25-slide defence presentation (16:9, black and white, line icons), built from the
   thesis content, with speaker notes on every slide.
 
 ## Regenerating
