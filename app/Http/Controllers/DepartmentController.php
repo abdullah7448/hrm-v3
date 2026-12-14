@@ -11,7 +11,7 @@ class DepartmentController extends Controller
     // ১. List all Departments & Sub-departments
     public function index()
     {
-        $companyId = $this->getActiveCompanyId(); // 🟢 Fixed: Get ID from Base Controller
+        $companyId = $this->getActiveCompanyId(); // Fixed: Get ID from Base Controller
 
         $departments = Department::with('subDepartments')
             ->where('company_id', $companyId)
@@ -26,7 +26,7 @@ class DepartmentController extends Controller
     // ২. Create new Department / Sub-department
     public function store(Request $request)
     {
-        $companyId = $this->getActiveCompanyId(); // 🟢 Fixed
+        $companyId = $this->getActiveCompanyId(); // Fixed
         abort_if(! $companyId, 403, 'Select a company to manage first.');
 
         $request->validate([
@@ -47,7 +47,7 @@ class DepartmentController extends Controller
     // ৩. Update Department
     public function update(Request $request, Department $department)
     {
-        $companyId = $this->getActiveCompanyId(); // 🟢 Fixed
+        $companyId = $this->getActiveCompanyId(); // Fixed
 
         if ($department->company_id !== $companyId) {
             abort(403, 'Unauthorized action.');
@@ -63,7 +63,7 @@ class DepartmentController extends Controller
     // ৪. Delete Department
     public function destroy(Department $department)
     {
-        $companyId = $this->getActiveCompanyId(); // 🟢 Fixed
+        $companyId = $this->getActiveCompanyId(); // Fixed
 
         if ($department->company_id !== $companyId) {
             abort(403, 'Unauthorized action.');

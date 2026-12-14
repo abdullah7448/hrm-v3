@@ -1,66 +1,66 @@
 <template>
-    <div class="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-        <div class="max-w-3xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden">
-            
-            <div class="bg-blue-600 px-6 py-4">
-                <h2 class="text-xl font-bold text-white">Phase 3: Documents Upload</h2>
-                <p class="text-blue-100 text-sm mt-1">Please upload your Resume, NID, and Certificate. (PDF, JPG, PNG)</p>
+    <div class="min-h-screen bg-gray-50 px-4 py-10 sm:py-14">
+        <div class="mx-auto w-full max-w-2xl">
+            <!-- Company + step -->
+            <div class="mb-3 flex items-center justify-between gap-3">
+                <span class="truncate text-[15px] font-semibold text-gray-900">{{ $page.props.funnel_company_name || $page.props.system_settings?.app_name }}</span>
+                <span class="shrink-0 text-[13px] text-gray-500">Step 4 of 5</span>
             </div>
-            
-            <form @submit.prevent="submitForm" class="p-6 space-y-6">
-                
-                <!-- Resume Upload -->
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Resume / CV <span class="text-red-500">*</span></label>
-                    <input 
-                        type="file" 
-                        @input="form.resume = $event.target.files[0]" 
-                        accept=".pdf,.doc,.docx" 
-                        class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 border border-gray-300 rounded-md shadow-sm p-2" 
-                    />
-                    <div v-if="form.errors.resume" class="text-red-500 text-xs mt-1">{{ form.errors.resume }}</div>
+            <div class="mb-6 grid grid-cols-5 gap-1.5" aria-hidden="true">
+                <span v-for="n in 5" :key="n" class="h-1 rounded-full" :class="n <= 4 ? 'bg-brand-700' : 'bg-gray-200'"></span>
+            </div>
+
+            <div class="card">
+                <div class="px-6 pt-6 sm:px-8 sm:pt-8">
+                    <h1 class="text-xl font-semibold text-gray-900 tracking-tight">Upload documents</h1>
+                    <p class="mt-1 text-sm text-gray-500">Please upload your resume, NID and certificate (PDF, JPG or PNG).</p>
                 </div>
 
-                <!-- NID Upload -->
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">National ID (NID) / Passport <span class="text-red-500">*</span></label>
-                    <input 
-                        type="file" 
-                        @input="form.nid = $event.target.files[0]" 
-                        accept=".pdf,.jpg,.jpeg,.png" 
-                        class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 border border-gray-300 rounded-md shadow-sm p-2" 
-                    />
-                    <div v-if="form.errors.nid" class="text-red-500 text-xs mt-1">{{ form.errors.nid }}</div>
-                </div>
+                <form @submit.prevent="submitForm" class="space-y-5 px-6 py-6 sm:px-8 sm:py-8">
+                    <div>
+                        <label class="label">Resume / CV <span class="text-red-600">*</span></label>
+                        <input
+                            type="file"
+                            @input="form.resume = $event.target.files[0]"
+                            accept=".pdf,.doc,.docx"
+                            class="block w-full rounded-md border border-gray-300 bg-white text-sm text-gray-600 shadow-xs file:mr-3 file:h-9 file:border-0 file:border-r file:border-gray-200 file:bg-gray-50 file:px-3 file:text-sm file:font-medium file:text-gray-700 hover:file:bg-gray-100"
+                        />
+                        <div v-if="form.errors.resume" class="field-error">{{ form.errors.resume }}</div>
+                    </div>
 
-                <!-- Certificate Upload -->
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Latest Educational Certificate</label>
-                    <input 
-                        type="file" 
-                        @input="form.certificate = $event.target.files[0]" 
-                        accept=".pdf,.jpg,.jpeg,.png" 
-                        class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 border border-gray-300 rounded-md shadow-sm p-2" 
-                    />
-                    <div v-if="form.errors.certificate" class="text-red-500 text-xs mt-1">{{ form.errors.certificate }}</div>
-                </div>
+                    <div>
+                        <label class="label">National ID (NID) / Passport <span class="text-red-600">*</span></label>
+                        <input
+                            type="file"
+                            @input="form.nid = $event.target.files[0]"
+                            accept=".pdf,.jpg,.jpeg,.png"
+                            class="block w-full rounded-md border border-gray-300 bg-white text-sm text-gray-600 shadow-xs file:mr-3 file:h-9 file:border-0 file:border-r file:border-gray-200 file:bg-gray-50 file:px-3 file:text-sm file:font-medium file:text-gray-700 hover:file:bg-gray-100"
+                        />
+                        <div v-if="form.errors.nid" class="field-error">{{ form.errors.nid }}</div>
+                    </div>
 
-                <!-- Submit Button -->
-                <div class="mt-8 flex justify-end">
-                    <button 
-                        type="submit" 
-                        :disabled="form.processing" 
-                        class="px-8 py-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition-colors shadow-md disabled:opacity-50 flex items-center"
-                    >
-                        <span v-if="form.processing">
-                            <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                            Uploading...
-                        </span>
-                        <span v-else>Submit & Continue →</span>
-                    </button>
-                </div>
-            </form>
+                    <div>
+                        <label class="label">Latest educational certificate</label>
+                        <input
+                            type="file"
+                            @input="form.certificate = $event.target.files[0]"
+                            accept=".pdf,.jpg,.jpeg,.png"
+                            class="block w-full rounded-md border border-gray-300 bg-white text-sm text-gray-600 shadow-xs file:mr-3 file:h-9 file:border-0 file:border-r file:border-gray-200 file:bg-gray-50 file:px-3 file:text-sm file:font-medium file:text-gray-700 hover:file:bg-gray-100"
+                        />
+                        <div v-if="form.errors.certificate" class="field-error">{{ form.errors.certificate }}</div>
+                    </div>
 
+                    <div class="flex justify-end pt-3">
+                        <button type="submit" :disabled="form.processing" class="btn btn-primary w-full sm:w-auto">
+                            <template v-if="form.processing">
+                                <svg class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                                Uploading…
+                            </template>
+                            <span v-else>Submit and continue</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 </template>

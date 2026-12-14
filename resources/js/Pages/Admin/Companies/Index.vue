@@ -1,66 +1,59 @@
 <template>
     <AdminLayout>
-        <template #header>
-            <div class="flex flex-wrap justify-between items-center gap-3 w-full">
-                <span>Companies / Clients</span>
-                <div class="flex items-center gap-2">
-                    <Link :href="route('companies.create')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow transition-colors">
-                        + Add New Company
-                    </Link>
-                </div>
-            </div>
-        </template>
+        <template #header>Companies</template>
 
-        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <p class="page-subtitle">Client companies on the platform. Use Manage to work inside a company.</p>
+            <Link :href="route('companies.create')" class="btn btn-primary">Add company</Link>
+        </div>
+
+        <div class="card">
+            <div class="table-wrap">
+                <table class="data-table">
                     <thead>
-                        <tr class="bg-gray-50 border-b border-gray-100 text-gray-500 text-xs uppercase tracking-wider">
-                            <th class="p-4 font-semibold">Company Name</th>
-                            <th class="p-4 font-semibold">Contact Info</th>
-                            <th class="p-4 font-semibold">Joined Date</th>
-                            <th class="p-4 font-semibold">Status</th>
-                            <th class="p-4 font-semibold text-right">Actions</th>
+                        <tr>
+                            <th>Company</th>
+                            <th>Contact</th>
+                            <th>Joined</th>
+                            <th>Status</th>
+                            <th class="text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-100">
-                        <tr v-for="company in companies" :key="company.id" class="hover:bg-gray-50 transition-colors">
-                            <td class="p-4">
-                                <div class="font-bold text-gray-900">{{ company.name }}</div>
-                                <div class="text-xs text-gray-500 mt-1">ID: #{{ company.id }}</div>
+                    <tbody>
+                        <tr v-for="company in companies" :key="company.id">
+                            <td>
+                                <div class="flex items-center gap-3">
+                                    <span class="avatar rounded-md">{{ company.name?.charAt(0)?.toUpperCase() }}</span>
+                                    <div>
+                                        <div class="cell-primary">{{ company.name }}</div>
+                                        <div class="cell-secondary">ID #{{ company.id }}</div>
+                                    </div>
+                                </div>
                             </td>
-                            <td class="p-4 text-sm text-gray-600">
+                            <td>
                                 <div>{{ company.email }}</div>
-                                <div>{{ company.phone }}</div>
+                                <div class="cell-secondary">{{ company.phone }}</div>
                             </td>
-                            <td class="p-4 text-sm text-gray-600">
+                            <td class="whitespace-nowrap tabular-nums">
                                 {{ new Date(company.created_at).toLocaleDateString() }}
                             </td>
-                            <td class="p-4">
-                                <span v-if="company.status === 'active'" class="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-bold">Active</span>
-                                <span v-else class="px-3 py-1 bg-red-100 text-red-700 rounded-full text-xs font-bold">Inactive</span>
+                            <td>
+                                <span v-if="company.status === 'active'" class="badge badge-green">Active</span>
+                                <span v-else class="badge badge-red">Inactive</span>
                             </td>
-                            <td class="p-4 text-right space-x-2 whitespace-nowrap">
-                                <Link :href="route('companies.edit', company.id)" class="text-blue-600 hover:text-blue-900 text-sm font-semibold">
-                                    Edit
-                                </Link>
-                                <Link :href="route('companies.destroy', company.id)" method="delete" as="button" class="text-red-500 hover:text-red-700 text-sm font-semibold" preserve-scroll>
-                                    Delete
-                                </Link>
-                                <Link
-                                    :href="route('companies.manage', company.id)"
-                                    class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-md text-sm font-bold transition-colors inline-block"
-                                >
-                                    Login As / Manage
-                                </Link>
+                            <td class="text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1">
+                                    <Link :href="route('companies.edit', company.id)" class="btn btn-ghost btn-sm">Edit</Link>
+                                    <button type="button" class="btn btn-danger-ghost btn-sm" @click="deleteCompany(company)">Delete</button>
+                                    <Link :href="route('companies.manage', company.id)" class="btn btn-secondary btn-sm">
+                                        Manage
+                                    </Link>
+                                </div>
                             </td>
                         </tr>
 
-                        <!-- Empty State -->
                         <tr v-if="companies.length === 0">
-                            <td colspan="5" class="p-8 text-center text-gray-500">
-                                No companies found. Add a new company to get started.
-                            </td>
+                            <td colspan="5" class="empty">No companies yet. Add a company to get started.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -71,9 +64,21 @@
 
 <script setup>
 import AdminLayout from '@/Layouts/AdminLayout.vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
+import { swalConfirm } from '@/utils/swal';
 
 defineProps({
     companies: Array
 });
+
+// Deleting a company also removes all of its users and their documents.
+const deleteCompany = async (company) => {
+    const ok = await swalConfirm({
+        title: `Delete ${company.name}?`,
+        text: 'All employees, attendance and documents of this company will be permanently deleted. This cannot be undone.',
+        confirmButtonText: 'Delete company',
+        danger: true,
+    });
+    if (ok) router.delete(route('companies.destroy', company.id), { preserveScroll: true });
+};
 </script>

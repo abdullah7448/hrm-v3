@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Company;
 use Inertia\Inertia;
-use Illuminate\Support\Facades\Auth; // 🟢 Auth ফ্যাসাড ইমপোর্ট করা হলো
+use Illuminate\Support\Facades\Auth; // Auth ফ্যাসাড ইমপোর্ট করা হলো
 
 class CompanyController extends Controller
 {
@@ -128,12 +128,12 @@ class CompanyController extends Controller
 public function manageCompany($id)
 {
     /** @var \App\Models\User $user */
-    $user = Auth::user(); // 🟢 ডাবল কোলন এবং টাইপ হিন্টিং ব্যবহার করা হলো
+    $user = Auth::user(); // ডাবল কোলন এবং টাইপ হিন্টিং ব্যবহার করা হলো
 
     // ১. চেক করা হচ্ছে ইউজার সুপার অ্যাডমিন কি না
     if ($user->hasRole('Super Admin')) {
         
-        // ২. 🟢 এখানেই সেশনে active_company_id সেট হয়ে যাচ্ছে! (must be a real company, stored as int)
+        // ২. এখানেই সেশনে active_company_id সেট হয়ে যাচ্ছে! (must be a real company, stored as int)
         $company = Company::findOrFail((int) $id);
         session(['active_company_id' => $company->id]);
         

@@ -18,14 +18,14 @@ class LeaveController extends Controller
             return redirect()->route('login');
         }
 
-        // 🟢 সরাসরি Base Controller থেকে ডাইনামিক কোম্পানি আইডি নেওয়া হলো
+        // সরাসরি Base Controller থেকে ডাইনামিক কোম্পানি আইডি নেওয়া হলো
         $companyId = $this->getActiveCompanyId();
 
         // ১. যদি ইউজার অ্যাডমিন বা সুপার অ্যাডমিন হয় (Spatie এর hasAnyRole ব্যবহার করা হলো)
         if ($user->hasAnyRole(['Company Admin', 'Super Admin', 'super_admin', 'Admin'])) {
             
             $leaves = Leave::with('user')
-                ->where('company_id', $companyId) // 🟢 ডাইনামিক কোম্পানি আইডি ব্যবহার
+                ->where('company_id', $companyId) // ডাইনামিক কোম্পানি আইডি ব্যবহার
                 ->latest()
                 ->get();
 
@@ -59,7 +59,7 @@ class LeaveController extends Controller
         /** @var \App\Models\User $user */
         $user = Auth::user();
         
-        // 🟢 ডাইনামিক কোম্পানি আইডি
+        // ডাইনামিক কোম্পানি আইডি
         $companyId = $this->getActiveCompanyId(); 
 
         Leave::create([
@@ -81,10 +81,10 @@ class LeaveController extends Controller
             'status' => 'required|in:approved,rejected',
         ]);
 
-        // 🟢 ডাইনামিক কোম্পানি আইডি
+        // ডাইনামিক কোম্পানি আইডি
         $companyId = $this->getActiveCompanyId();
 
-        // 🟢 সিকিউরিটি চেক: অন্য কোম্পানির লিভ রিকোয়েস্ট যেন আপডেট করতে না পারে
+        // সিকিউরিটি চেক: অন্য কোম্পানির লিভ রিকোয়েস্ট যেন আপডেট করতে না পারে
         $leave = Leave::where('company_id', $companyId)->findOrFail($id);
 
         // Separation of duties: nobody approves their own leave.

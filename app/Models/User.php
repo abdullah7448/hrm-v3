@@ -28,8 +28,8 @@ class User extends Authenticatable
         'phone',     
         'is_active',
         'employment_status',
-        'resume_path',      // 🟢 যুক্ত করা হলো
-        'nid_path',         // 🟢 যুক্ত করা হলো
+        'resume_path',
+        'nid_path',
         'certificate_path', 
         'basic_salary',
         'shift_type',
@@ -38,8 +38,8 @@ class User extends Authenticatable
         'department',
         'tipsoi_identifier',
         'rfid',
-        'emp_id',             // 🟢 Notun add korlam
-        'photo',              // 🟢 Notun add korlam
+        'emp_id',
+        'photo',
         'iq_pdf_path',
         'joining_date',
         'deed_paper_path',

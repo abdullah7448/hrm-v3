@@ -19,7 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
-        // 🟢 Inertia Middleware (Eta add kora holo jate Vue te data pass hoy)
+        // Inertia: shares props with the Vue pages; frozen-account check runs first
         $middleware->web(append: [
             \App\Http\Middleware\EnsureAccountIsActive::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
@@ -30,7 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'throttle:api',
         ]);
 
-        // 🟢 Spatie Permission এর মিডলওয়্যারগুলো এখানে রেজিস্টার করুন
+        // Spatie Permission এর মিডলওয়্যারগুলো এখানে রেজিস্টার করুন
         $middleware->alias([
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,

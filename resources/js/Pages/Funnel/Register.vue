@@ -1,78 +1,66 @@
 <template>
-    <div class="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-        <div class="sm:mx-auto sm:w-full sm:max-w-md">
-            <!-- ডাইনামিক কোম্পানির নাম দেখাচ্ছে -->
-            <h2 class="mt-6 text-center text-3xl font-extrabold text-gray-900">
-                Join {{ company.name }} Team
-            </h2>
-            <p class="mt-2 text-center text-sm text-gray-600">
-                Take the first step towards your career at {{ company.name }}.
-            </p>
-            <div v-if="referralLink" class="mt-3 flex justify-center">
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold shadow-sm">
-                    <span>Referred by:</span>
-                    <span>{{ referralLink.person_name }}</span>
-                    <span v-if="referralLink.role_label" class="text-indigo-500 font-semibold">({{ referralLink.role_label }})</span>
-                </span>
+    <div class="min-h-screen bg-gray-50 px-4 py-10 sm:py-14">
+        <div class="mx-auto w-full max-w-2xl">
+            <!-- Company + step -->
+            <div class="mb-3 flex items-center justify-between gap-3">
+                <span class="truncate text-[15px] font-semibold text-gray-900">{{ company.name }}</span>
+                <span class="shrink-0 text-[13px] text-gray-500">Step 1 of 5</span>
             </div>
-        </div>
+            <div class="mb-6 grid grid-cols-5 gap-1.5" aria-hidden="true">
+                <span v-for="n in 5" :key="n" class="h-1 rounded-full" :class="n <= 1 ? 'bg-brand-700' : 'bg-gray-200'"></span>
+            </div>
 
-        <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-            <div class="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
-                
-                <!-- Form Submission -->
-                <form class="space-y-6" @submit.prevent="submitForm">
-                    
-                    <!-- Name Input -->
+            <div class="card">
+                <div class="px-6 pt-6 sm:px-8 sm:pt-8">
+                    <h1 class="text-xl font-semibold text-gray-900 tracking-tight">Join the {{ company.name }} team</h1>
+                    <p class="mt-1 text-sm text-gray-500">Take the first step towards your career at {{ company.name }}.</p>
+                    <p v-if="referralLink" class="mt-3">
+                        <span class="badge badge-gray">
+                            Referred by {{ referralLink.person_name }}
+                            <span v-if="referralLink.role_label" class="text-gray-500">({{ referralLink.role_label }})</span>
+                        </span>
+                    </p>
+                </div>
+
+                <form class="space-y-5 px-6 py-6 sm:px-8 sm:py-8" @submit.prevent="submitForm">
                     <div>
-                        <label for="name" class="block text-sm font-medium text-gray-700"> Full Name </label>
-                        <div class="mt-1">
-                            <input id="name" v-model="form.name" type="text" required class="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" />
-                        </div>
-                        <div v-if="form.errors.name" class="text-red-500 text-xs mt-1">{{ form.errors.name }}</div>
+                        <label for="name" class="label">Full name</label>
+                        <input id="name" v-model="form.name" type="text" required class="input" />
+                        <div v-if="form.errors.name" class="field-error">{{ form.errors.name }}</div>
                     </div>
 
-                    <!-- Phone Input -->
-                    <div>
-                        <label for="phone" class="block text-sm font-medium text-gray-700"> Phone Number </label>
-                        <div class="mt-1">
-                            <input id="phone" v-model="form.phone" type="tel" required class="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" />
+                    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                        <div>
+                            <label for="phone" class="label">Phone number</label>
+                            <input id="phone" v-model="form.phone" type="tel" required class="input" />
+                            <div v-if="form.errors.phone" class="field-error">{{ form.errors.phone }}</div>
                         </div>
-                        <div v-if="form.errors.phone" class="text-red-500 text-xs mt-1">{{ form.errors.phone }}</div>
+
+                        <div>
+                            <label for="email" class="label">Email address</label>
+                            <input id="email" v-model="form.email" type="email" required class="input" />
+                            <div v-if="form.errors.email" class="field-error">{{ form.errors.email }}</div>
+                        </div>
                     </div>
 
-                    <!-- Email Input -->
                     <div>
-                        <label for="email" class="block text-sm font-medium text-gray-700"> Email Address </label>
-                        <div class="mt-1">
-                            <input id="email" v-model="form.email" type="email" required class="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" />
-                        </div>
-                        <div v-if="form.errors.email" class="text-red-500 text-xs mt-1">{{ form.errors.email }}</div>
+                        <label for="position" class="label">Position applied for</label>
+                        <select id="position" v-model="form.position" required class="select">
+                            <option value="" disabled>Select your role…</option>
+                            <option v-for="dept in departments" :key="dept" :value="dept">
+                                {{ dept }}
+                            </option>
+                        </select>
+                        <div v-if="form.errors.position" class="field-error">{{ form.errors.position }}</div>
                     </div>
 
-                    <!-- Position Dropdown (Fixed 'applied_for' to 'position') -->
-                    <div>
-                        <label for="position" class="block text-sm font-medium text-gray-700"> Position Applied For </label>
-                        <div class="mt-1">
-                            <select id="position" v-model="form.position" required class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
-                                <option value="" disabled>Select your role...</option>
-                                <option v-for="dept in departments" :key="dept" :value="dept">
-                                    {{ dept }}
-                                </option>
-                            </select>
-                        </div>
-                        <div v-if="form.errors.position" class="text-red-500 text-xs mt-1">{{ form.errors.position }}</div>
-                    </div>
-
-                    <!-- Submit Button -->
-                    <div>
-                        <button type="submit" :disabled="form.processing" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 transition-colors">
-                            <span v-if="form.processing">Processing...</span>
-                            <span v-else>Continue to Assessment →</span>
+                    <div class="flex justify-end pt-1">
+                        <button type="submit" :disabled="form.processing" class="btn btn-primary w-full sm:w-auto">
+                            <span v-if="form.processing">Processing…</span>
+                            <span v-else>Continue to assessment</span>
                         </button>
                     </div>
                 </form>
-
             </div>
         </div>
     </div>
@@ -98,7 +86,7 @@ const form = useForm({
 });
 
 const submitForm = () => {
-    // 🟢 Updated: স্পেসকে ড্যাশ (-) এ পরিণত করবে। (যেমন: BuzzBlu Hub -> buzzblu-hub)
+    // Turn spaces into dashes for the slug (e.g. BuzzBlu Hub -> buzzblu-hub)
     const companySlug = props.company.slug || props.company.name.toLowerCase().replace(/\s+/g, '-');
 
     const routeParams = { company_name: companySlug };

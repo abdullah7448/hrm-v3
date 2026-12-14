@@ -1,258 +1,238 @@
 <template>
     <AdminLayout>
-        <template #header>
-            Job Applications
-        </template>
+        <template #header>Job Applications</template>
 
-        <!-- Filters Section -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mt-4">
-            <div class="grid grid-cols-1 md:grid-cols-6 gap-4">
-                
-                <!-- Search Filter (Name, Email, Phone) -->
-                <div class="md:col-span-2">
-                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Search Candidate</label>
-                    <input 
-                        v-model="filters.search" 
-                        type="text" 
-                        placeholder="Search by name, email or phone..." 
-                        class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                    />
-                </div>
-
-                <!-- Lead Source / Referred By Filter Dropdown -->
-                <div>
-                    <label class="block text-xs font-semibold text-indigo-600 uppercase mb-1">Lead Source (Under)</label>
-                    <select v-model="filters.source" class="w-full px-3 py-2 border border-indigo-300 bg-indigo-50/40 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm font-semibold text-gray-800">
-                        <option value="">All Leads ({{ candidates.length }})</option>
-                        <option v-for="src in availableSources" :key="src.value" :value="src.value">
-                            {{ src.label }} ({{ src.count }})
-                        </option>
-                    </select>
-                </div>
-
-                <!-- Position Filter -->
-                <div>
-                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Position</label>
-                    <select v-model="filters.position" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
-                        <option value="">All Positions</option>
-                        <option v-for="pos in availablePositions" :key="pos" :value="pos">{{ pos }}</option>
-                    </select>
-                </div>
-
-                <!-- Status Filter -->
-                <div>
-                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Status</label>
-                    <select v-model="filters.status" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
-                        <option value="">All Statuses</option>
-                        <option v-for="status in availableStatuses" :key="status" :value="status">{{ status }}</option>
-                    </select>
-                </div>
-
-                <!-- Date Filter -->
-                <div>
-                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Applied Date</label>
-                    <div class="flex gap-2">
-                        <input 
-                            v-model="filters.date" 
-                            type="date" 
-                            class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+        <div class="card">
+            <!-- Filters -->
+            <div class="px-5 py-4 border-b border-gray-200">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="label">Search</label>
+                        <input
+                            v-model="filters.search"
+                            type="text"
+                            placeholder="Name, email or phone"
+                            class="input"
                         />
-                        <!-- Reset Filters Button -->
-                        <button @click="resetFilters" class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-md text-sm font-semibold transition" title="Clear Filters">
-                            ✕
-                        </button>
+                    </div>
+
+                    <div>
+                        <label class="label">Lead source</label>
+                        <select v-model="filters.source" class="select">
+                            <option value="">All leads ({{ candidates.length }})</option>
+                            <option v-for="src in availableSources" :key="src.value" :value="src.value">
+                                {{ src.label }} ({{ src.count }})
+                            </option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="label">Position</label>
+                        <select v-model="filters.position" class="select">
+                            <option value="">All positions</option>
+                            <option v-for="pos in availablePositions" :key="pos" :value="pos">{{ pos }}</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="label">Status</label>
+                        <select v-model="filters.status" class="select">
+                            <option value="">All statuses</option>
+                            <option v-for="status in availableStatuses" :key="status" :value="status">{{ status }}</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="label">Applied date</label>
+                        <div class="flex gap-2">
+                            <input
+                                v-model="filters.date"
+                                type="date"
+                                class="input min-w-0"
+                            />
+                            <button @click="resetFilters" class="btn btn-secondary btn-icon h-9 w-9 shrink-0" title="Clear filters" aria-label="Clear filters">
+                                <svg class="h-4 w-4 text-gray-500" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                            </button>
+                        </div>
                     </div>
                 </div>
-
             </div>
-        </div>
 
-        <!-- Candidate Table -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mt-4">
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
+            <!-- Candidate table -->
+            <div class="table-wrap">
+                <table class="data-table">
                     <thead>
-                        <tr class="bg-gray-50 border-b border-gray-100 text-gray-500 text-xs uppercase tracking-wider">
-                            <th class="p-4 font-semibold">Candidate Info</th>
-                            <th class="p-4 font-semibold">Applied Position</th>
-                            <th class="p-4 font-semibold">Referred By (Lead Source)</th>
-                            <th class="p-4 font-semibold">Applied Date</th>
-                            <th class="p-4 font-semibold">Status</th>
-                            <th class="p-4 font-semibold text-right">Actions</th>
+                        <tr>
+                            <th>Candidate</th>
+                            <th>Position</th>
+                            <th>Referred by</th>
+                            <th>Applied</th>
+                            <th>Status</th>
+                            <th class="text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-100">
-                        <!-- v-for এ এখন candidates এর বদলে filteredCandidates ব্যবহার করা হয়েছে -->
-                        <tr v-for="candidate in filteredCandidates" :key="candidate.id" class="hover:bg-gray-50 transition-colors">
-                            <td class="p-4">
-                                <div class="font-bold text-gray-900">{{ candidate.name }}</div>
-                                <div class="text-xs text-gray-500 mt-1">{{ candidate.email }} | {{ candidate.phone }}</div>
+                    <tbody>
+                        <tr v-for="candidate in filteredCandidates" :key="candidate.id">
+                            <td>
+                                <div class="flex items-center gap-3">
+                                    <span class="avatar">{{ candidate.name?.charAt(0)?.toUpperCase() }}</span>
+                                    <div class="min-w-0">
+                                        <div class="cell-primary">{{ candidate.name }}</div>
+                                        <div class="cell-secondary">{{ candidate.email }} · {{ candidate.phone }}</div>
+                                    </div>
+                                </div>
                             </td>
-                            <td class="p-4 text-sm font-semibold text-blue-600">
+                            <td class="text-gray-900">
                                 {{ candidate.position }}
                             </td>
-                            <td class="p-4 whitespace-nowrap">
-                                <div v-if="getReferrerName(candidate)" class="inline-flex flex-col">
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 w-fit">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-                                        {{ getReferrerName(candidate) }}
-                                    </span>
-                                    <span v-if="candidate.referral_link?.role_label" class="text-[11px] text-gray-400 mt-0.5 pl-1">
+                            <td class="whitespace-nowrap">
+                                <div v-if="getReferrerName(candidate)">
+                                    <div class="text-gray-900">{{ getReferrerName(candidate) }}</div>
+                                    <div v-if="candidate.referral_link?.role_label" class="cell-secondary">
                                         {{ candidate.referral_link.role_label }}
-                                    </span>
+                                    </div>
                                 </div>
-                                <span v-else class="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-500">
-                                    Direct
-                                </span>
+                                <span v-else class="badge badge-gray">Direct</span>
                             </td>
-                            <td class="p-4 text-sm text-gray-600 font-medium whitespace-nowrap">
+                            <td class="whitespace-nowrap tabular-nums text-gray-600">
                                 {{ formatDate(candidate.created_at) }}
                             </td>
-                            <td class="p-4">
-                                <span 
-                                    class="px-3 py-1 rounded-full text-xs font-bold"
-                                    :class="candidate.status === 'Approved' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'"
+                            <td>
+                                <span
+                                    class="badge"
+                                    :class="{ Approved: 'badge-green', Rejected: 'badge-red', 'Call for Interview': 'badge-sky', Hold: 'badge-gray' }[candidate.status] || 'badge-yellow'"
                                 >
                                     {{ candidate.status || 'Pending' }}
                                 </span>
                             </td>
-                            <td class="p-4 text-right space-x-3 whitespace-nowrap">
-                                <button @click="openModal(candidate)" class="text-blue-600 hover:text-blue-900 text-sm font-semibold bg-blue-50 px-3 py-1 rounded">
-                                    View Details
+                            <td class="text-right whitespace-nowrap">
+                                <button @click="openModal(candidate)" class="btn btn-ghost btn-sm">
+                                    View details
                                 </button>
                             </td>
                         </tr>
                         <tr v-if="filteredCandidates.length === 0">
-                            <td colspan="6" class="p-8 text-center text-gray-500">
-                                <div class="flex flex-col items-center justify-center">
-                                    <svg class="w-12 h-12 text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                                    <p class="font-medium text-gray-600">No matching applications found.</p>
-                                </div>
-                            </td>
+                            <td colspan="6" class="empty">No matching applications found.</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
         </div>
 
-        <!-- Candidate Details Modal (আপনার আগের কোড হুবহু রাখা হয়েছে) -->
-        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-            <div class="bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
-                
-                <!-- Modal Header -->
-                <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
-                    <div>
-                        <h3 class="text-lg font-bold text-gray-900">{{ selectedCandidate.name }}'s Details</h3>
-                        <p class="text-sm text-gray-500">
-                            Applying for: <span class="font-semibold text-gray-700">{{ selectedCandidate.position }}</span>
-                            <span v-if="getReferrerName(selectedCandidate)" class="ml-2 px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded-full text-xs font-bold">
-                                Lead via: {{ getReferrerName(selectedCandidate) }}
+        <!-- Candidate details modal -->
+        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 p-4">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+
+                <!-- Modal header -->
+                <div class="px-5 py-4 border-b border-gray-200 flex justify-between items-start gap-4">
+                    <div class="min-w-0">
+                        <h3 class="text-base font-semibold text-gray-900">{{ selectedCandidate.name }}</h3>
+                        <p class="text-sm text-gray-500 mt-0.5">
+                            Applying for <span class="font-medium text-gray-700">{{ selectedCandidate.position }}</span>
+                            <span v-if="getReferrerName(selectedCandidate)" class="badge badge-gray ml-1.5">
+                                Lead via {{ getReferrerName(selectedCandidate) }}
                             </span>
                         </p>
                     </div>
-                    <button @click="closeModal" class="text-gray-400 hover:text-red-500 text-2xl font-bold">&times;</button>
+                    <button @click="closeModal" class="btn btn-ghost btn-icon -mr-2 text-gray-400" aria-label="Close">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                    </button>
                 </div>
 
-                <!-- Tabs Menu -->
-                <div class="flex border-b border-gray-200 bg-white">
-                    <button @click="activeTab = 'iq'" :class="{'border-blue-500 text-blue-600': activeTab === 'iq', 'text-gray-500 hover:text-gray-700': activeTab !== 'iq'}" class="px-6 py-3 border-b-2 font-semibold text-sm transition-colors">
-                        IQ Test
+                <!-- Tabs -->
+                <div class="tabs px-3">
+                    <button @click="activeTab = 'iq'" :class="{ 'tab-active': activeTab === 'iq' }" class="tab">
+                        IQ test
                     </button>
-                    <button @click="activeTab = 'departmental'" :class="{'border-blue-500 text-blue-600': activeTab === 'departmental', 'text-gray-500 hover:text-gray-700': activeTab !== 'departmental'}" class="px-6 py-3 border-b-2 font-semibold text-sm transition-colors">
+                    <button @click="activeTab = 'departmental'" :class="{ 'tab-active': activeTab === 'departmental' }" class="tab">
                         Departmental
                     </button>
-                    <button @click="activeTab = 'documents'" :class="{'border-blue-500 text-blue-600': activeTab === 'documents', 'text-gray-500 hover:text-gray-700': activeTab !== 'documents'}" class="px-6 py-3 border-b-2 font-semibold text-sm transition-colors">
+                    <button @click="activeTab = 'documents'" :class="{ 'tab-active': activeTab === 'documents' }" class="tab">
                         Documents
                     </button>
                 </div>
 
-                <!-- Tabs Content (Scrollable) -->
-                <div class="p-6 overflow-y-auto flex-1 bg-gray-50">
-                    
-                    <!-- IQ Tab -->
-                    <div v-if="activeTab === 'iq'" class="space-y-4">
-                        <h4 class="font-bold text-gray-700 mb-2 border-b pb-2">IQ Assessment Results</h4>
-                        <div v-for="(item, index) in getAnswersByCategory('iq')" :key="index" class="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
-                            <p class="font-bold text-gray-800 text-sm flex gap-2"><span>Q:</span> <span v-html="safeHtml(item.question)"></span></p>
-                            <p class="text-gray-600 mt-2 text-sm bg-gray-50 p-2 rounded">
-                                Ans: <span class="font-semibold text-blue-600">{{ item.answer || 'Not answered' }}</span>
+                <!-- Tab content (scrollable) -->
+                <div class="p-5 overflow-y-auto flex-1">
+
+                    <!-- IQ tab -->
+                    <div v-if="activeTab === 'iq'" class="space-y-3">
+                        <h4 class="section-title">IQ assessment results</h4>
+                        <div v-for="(item, index) in getAnswersByCategory('iq')" :key="index" class="rounded-md border border-gray-200 p-3.5">
+                            <p class="text-sm font-medium text-gray-900 flex gap-2"><span class="text-gray-400">Q</span> <span v-html="safeHtml(item.question)"></span></p>
+                            <p class="mt-2 text-sm text-gray-600">
+                                <span class="text-gray-400">Answer:</span> <span class="font-medium text-gray-900">{{ item.answer || 'Not answered' }}</span>
                             </p>
                         </div>
-                        <div v-if="getAnswersByCategory('iq').length === 0" class="text-gray-500 italic text-center py-4">No IQ answers found.</div>
+                        <div v-if="getAnswersByCategory('iq').length === 0" class="empty py-6">No IQ answers found.</div>
                     </div>
 
-                    <!-- Departmental Tab -->
-                    <div v-if="activeTab === 'departmental'" class="space-y-4">
-                        <h4 class="font-bold text-gray-700 mb-2 border-b pb-2">Departmental Results ({{ selectedCandidate.position }})</h4>
-                        <div v-for="(item, index) in getAnswersByCategory('departmental')" :key="index" class="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
-                            <p class="font-bold text-gray-800 text-sm flex gap-2"><span>Q:</span> <span v-html="safeHtml(item.question)"></span></p>
-                            <p class="text-gray-600 mt-2 text-sm bg-gray-50 p-2 rounded">
-                                Ans: <span class="font-semibold text-blue-600">{{ item.answer || 'Not answered' }}</span>
+                    <!-- Departmental tab -->
+                    <div v-if="activeTab === 'departmental'" class="space-y-3">
+                        <h4 class="section-title">Departmental results ({{ selectedCandidate.position }})</h4>
+                        <div v-for="(item, index) in getAnswersByCategory('departmental')" :key="index" class="rounded-md border border-gray-200 p-3.5">
+                            <p class="text-sm font-medium text-gray-900 flex gap-2"><span class="text-gray-400">Q</span> <span v-html="safeHtml(item.question)"></span></p>
+                            <p class="mt-2 text-sm text-gray-600">
+                                <span class="text-gray-400">Answer:</span> <span class="font-medium text-gray-900">{{ item.answer || 'Not answered' }}</span>
                             </p>
                         </div>
-                        <div v-if="getAnswersByCategory('departmental').length === 0" class="text-gray-500 italic text-center py-4">No departmental answers found for this position.</div>
+                        <div v-if="getAnswersByCategory('departmental').length === 0" class="empty py-6">No departmental answers found for this position.</div>
                     </div>
 
-                    <!-- Documents Tab -->
-                    <div v-if="activeTab === 'documents'" class="space-y-4">
-                        <h4 class="font-bold text-gray-700 mb-2 border-b pb-2">Uploaded Documents</h4>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <!-- CV -->
-                            <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-100 flex items-center justify-between">
+                    <!-- Documents tab -->
+                    <div v-if="activeTab === 'documents'" class="space-y-3">
+                        <h4 class="section-title">Uploaded documents</h4>
+                        <div class="rounded-md border border-gray-200 divide-y divide-gray-200">
+                            <div class="px-4 py-3 flex items-center justify-between gap-3">
                                 <div>
-                                    <p class="font-bold text-gray-800">Resume / CV</p>
-                                    <p class="text-xs text-gray-500 mt-1">PDF or Image Document</p>
+                                    <p class="text-sm font-medium text-gray-900">Resume / CV</p>
+                                    <p class="text-xs text-gray-500">PDF or image document</p>
                                 </div>
-                                <a v-if="selectedCandidate.resume_path" :href="route('documents.candidate', [selectedCandidate.id, 'resume'])" target="_blank" class="px-4 py-2 bg-blue-100 text-blue-700 text-sm font-bold rounded hover:bg-blue-200">View</a>
-                                <span v-else class="text-red-500 text-sm font-bold">Missing</span>
+                                <a v-if="selectedCandidate.resume_path" :href="route('documents.candidate', [selectedCandidate.id, 'resume'])" target="_blank" class="btn btn-secondary btn-sm">View</a>
+                                <span v-else class="badge badge-red">Missing</span>
                             </div>
 
-                            <!-- NID -->
-                            <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-100 flex items-center justify-between">
+                            <div class="px-4 py-3 flex items-center justify-between gap-3">
                                 <div>
-                                    <p class="font-bold text-gray-800">National ID</p>
-                                    <p class="text-xs text-gray-500 mt-1">Identity Proof</p>
+                                    <p class="text-sm font-medium text-gray-900">National ID</p>
+                                    <p class="text-xs text-gray-500">Identity proof</p>
                                 </div>
-                                <a v-if="selectedCandidate.nid_path" :href="route('documents.candidate', [selectedCandidate.id, 'nid'])" target="_blank" class="px-4 py-2 bg-blue-100 text-blue-700 text-sm font-bold rounded hover:bg-blue-200">View</a>
-                                <span v-else class="text-red-500 text-sm font-bold">Missing</span>
+                                <a v-if="selectedCandidate.nid_path" :href="route('documents.candidate', [selectedCandidate.id, 'nid'])" target="_blank" class="btn btn-secondary btn-sm">View</a>
+                                <span v-else class="badge badge-red">Missing</span>
                             </div>
 
-                            <!-- Certificate -->
-                            <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-100 flex items-center justify-between">
+                            <div class="px-4 py-3 flex items-center justify-between gap-3">
                                 <div>
-                                    <p class="font-bold text-gray-800">Certificate</p>
-                                    <p class="text-xs text-gray-500 mt-1">Educational Proof</p>
+                                    <p class="text-sm font-medium text-gray-900">Certificate</p>
+                                    <p class="text-xs text-gray-500">Educational proof</p>
                                 </div>
-                                <a v-if="selectedCandidate.certificate_path" :href="route('documents.candidate', [selectedCandidate.id, 'certificate'])" target="_blank" class="px-4 py-2 bg-blue-100 text-blue-700 text-sm font-bold rounded hover:bg-blue-200">View</a>
-                                <span v-else class="text-red-500 text-sm font-bold">Missing</span>
+                                <a v-if="selectedCandidate.certificate_path" :href="route('documents.candidate', [selectedCandidate.id, 'certificate'])" target="_blank" class="btn btn-secondary btn-sm">View</a>
+                                <span v-else class="badge badge-red">Missing</span>
                             </div>
                         </div>
                     </div>
 
                 </div>
-                
-                <!-- Modal Footer Actions (Update this section in your Index.vue) -->
-                <div class="p-4 border-t border-gray-200 bg-white flex justify-end items-center space-x-3">
-                    <!-- Close Button -->
-                    <button @click="closeModal" class="px-4 py-2 text-gray-600 bg-gray-100 hover:bg-gray-200 rounded font-semibold text-sm">Close</button>
-                    
-                    <!-- Status Update Dropdown (New Feature) -->
-                    <div v-if="selectedCandidate.status !== 'Approved'" class="flex items-center space-x-2 border-l pl-3 ml-3 border-gray-300">
-                        <label class="text-xs font-bold text-gray-500 uppercase">Change Status:</label>
-                        <select 
-                            @change="updateStatus(selectedCandidate.id, $event.target.value)" 
-                            class="px-3 py-1.5 border border-gray-300 rounded text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+
+                <!-- Modal footer -->
+                <div class="px-5 py-3 border-t border-gray-200 bg-gray-50/60 flex flex-wrap justify-end items-center gap-2">
+                    <div v-if="selectedCandidate.status !== 'Approved'" class="flex items-center gap-2 mr-auto">
+                        <label class="text-[13px] text-gray-500">Change status</label>
+                        <select
+                            @change="updateStatus(selectedCandidate.id, $event.target.value)"
+                            class="select h-8 w-auto text-[13px]"
                         >
-                            <option value="" disabled selected>Select Action</option>
+                            <option value="" disabled selected>Select action</option>
                             <option value="Call for Interview">Call for Interview</option>
                             <option value="Hold">On Hold</option>
                             <option value="Rejected">Reject Candidate</option>
                         </select>
                     </div>
 
-                    <!-- Approve Button (Only shows if not already approved) -->
-                    <button v-if="selectedCandidate.status !== 'Approved'" @click="approveCandidate" class="px-4 py-2 text-white bg-green-500 hover:bg-green-600 rounded font-semibold text-sm">
-                        Approve to Employee
+                    <button @click="closeModal" class="btn btn-secondary">Close</button>
+
+                    <button v-if="selectedCandidate.status !== 'Approved'" @click="approveCandidate" class="btn btn-primary">
+                        Approve to employee
                     </button>
                 </div>
             </div>
@@ -387,7 +367,7 @@ const filteredCandidates = computed(() => {
 });
 
 // =====================================
-// Modal State and Logic (আগের মতোই)
+// Modal State and Logic
 // =====================================
 const showModal = ref(false);
 const selectedCandidate = ref(null);
@@ -412,7 +392,7 @@ const getAnswersByCategory = (category) => {
 
     const filteredQuestions = props.questions.filter(q => {
         if (category === 'iq') {
-            // 🟢 ফিক্স: প্রশ্নটি যদি গ্লোবাল হয় (is_global), অথবা 'All' হয়, অথবা ক্যান্ডিডেটের পজিশনের সাথে মিলে যায়!
+            // Include global questions, "All" department questions, or ones matching the candidate's position.
             return q.category === 'iq' && (q.is_global || q.department === 'All' || q.department === selectedCandidate.value.position);
         }
         if (category === 'departmental') {
@@ -434,7 +414,6 @@ const approveCandidate = async () => {
         title: 'Approve Candidate?',
         text: `Are you sure you want to approve ${selectedCandidate.value.name} as an Employee?`,
         confirmButtonText: 'Yes, Approve',
-        confirmButtonColor: '#059669',
         icon: 'question',
     });
     if (confirmed) {
@@ -452,7 +431,6 @@ const updateStatus = async (id, newStatus) => {
         title: 'Update Candidate Status?',
         text: `Are you sure you want to mark this candidate as "${newStatus}"?`,
         confirmButtonText: 'Yes, Update',
-        confirmButtonColor: '#2563eb',
     });
     if (confirmed) {
         router.post(route('applications.update_status', id), { status: newStatus }, {

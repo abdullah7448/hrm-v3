@@ -27,15 +27,6 @@ const trend = computed(() => {
     return Math.round((props.score.total - props.previousScore) * 10) / 10;
 });
 
-const scoreColor = computed(() => {
-    const t = props.score.total;
-    if (t === null) return 'text-gray-400';
-    if (t >= 90) return 'text-emerald-300';
-    if (t >= 75) return 'text-blue-300';
-    if (t >= 60) return 'text-amber-300';
-    return 'text-rose-300';
-});
-
 // ---- Forms ----
 const newTask = useForm({ title: '', description: '', due_date: '', priority: 'medium' });
 const addTask = () => newTask.post(route('my-tasks.store'), { preserveScroll: true, onSuccess: () => newTask.reset() });
@@ -65,12 +56,6 @@ const submitTask = (task) =>
         onSuccess: () => { openPanel[task.id] = null; },
     });
 
-const statusStyle = {
-    pending: 'bg-gray-100 text-gray-600',
-    in_progress: 'bg-blue-100 text-blue-700',
-    submitted: 'bg-amber-100 text-amber-700',
-    reviewed: 'bg-emerald-100 text-emerald-700',
-};
 const statusLabel = { pending: 'To do', in_progress: 'In progress', submitted: 'Awaiting review', reviewed: 'Reviewed' };
 const priorityStyle = { low: 'text-gray-500', medium: 'text-amber-600', high: 'text-rose-600' };
 </script>
@@ -79,156 +64,162 @@ const priorityStyle = { low: 'text-gray-500', medium: 'text-amber-600', high: 't
     <AdminLayout>
         <template #header>My Tasks & Score</template>
 
-        <div class="space-y-6">
-            <!-- Score hero -->
-            <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-900 p-6 sm:p-7 text-white shadow-xl border border-indigo-800/40">
-                <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-blue-500/20 blur-3xl"></div>
-                <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                    <div class="flex items-center gap-5">
-                        <div class="text-center">
-                            <div class="text-6xl font-black leading-none" :class="scoreColor">
-                                {{ score.total === null ? '--' : Math.round(score.total) }}
-                            </div>
-                            <div class="text-[11px] text-blue-200 mt-1 uppercase tracking-wider font-bold">out of 100</div>
-                        </div>
-                        <div>
-                            <p class="text-xs text-blue-200 font-bold uppercase tracking-wider">{{ score.month_name }} · Auto Score</p>
-                            <h2 class="text-2xl font-black">{{ score.grade }}</h2>
-                            <p v-if="trend !== null" class="text-xs mt-1" :class="trend >= 0 ? 'text-emerald-300' : 'text-rose-300'">
-                                {{ trend >= 0 ? '▲' : '▼' }} {{ Math.abs(trend) }} vs last month
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center gap-2 bg-white/10 border border-white/15 rounded-2xl p-2 self-start">
-                        <button type="button" @click="changeMonth(-1)" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold">‹</button>
-                        <span class="px-2 text-sm font-bold min-w-[8rem] text-center">{{ score.month_name }}</span>
-                        <button type="button" @click="changeMonth(1)" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold">›</button>
-                    </div>
+        <div class="space-y-5">
+            <!-- Month + score summary -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <p class="page-subtitle">{{ score.month_name }} · auto score</p>
+                <div class="inline-flex items-center h-9 rounded-md border border-gray-300 bg-white shadow-xs overflow-hidden">
+                    <button type="button" @click="changeMonth(-1)" title="Previous month" aria-label="Previous month" class="h-full w-9 flex items-center justify-center text-gray-500 hover:bg-gray-50 hover:text-gray-900">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+                    </button>
+                    <span class="h-full px-3 flex items-center justify-center border-x border-gray-200 min-w-[8rem] text-sm font-medium text-gray-900">{{ score.month_name }}</span>
+                    <button type="button" @click="changeMonth(1)" title="Next month" aria-label="Next month" class="h-full w-9 flex items-center justify-center text-gray-500 hover:bg-gray-50 hover:text-gray-900">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+                    </button>
                 </div>
+            </div>
 
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                <div class="stat col-span-2 lg:col-span-1">
+                    <p class="stat-label">Score</p>
+                    <p class="stat-value">
+                        {{ score.total === null ? '--' : Math.round(score.total) }}<span class="text-sm font-normal text-gray-500"> / 100</span>
+                    </p>
+                    <p class="stat-meta">
+                        <span class="font-medium text-gray-700">{{ score.grade }}</span>
+                        <span v-if="trend !== null" :class="trend >= 0 ? 'text-emerald-700' : 'text-red-600'"> · {{ trend >= 0 ? '+' : '−' }}{{ Math.abs(trend) }} vs last month</span>
+                    </p>
+                </div>
                 <!-- Factor breakdown -->
-                <div class="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
-                    <div v-for="(f, key) in score.factors" :key="key" class="bg-white/10 border border-white/10 rounded-2xl p-4">
-                        <div class="flex justify-between items-baseline">
-                            <span class="text-xs font-bold text-blue-100">{{ f.label }}</span>
-                            <span class="text-[10px] text-blue-300">weight {{ f.weight }}%</span>
-                        </div>
-                        <div class="text-2xl font-black mt-1">{{ f.percent === null ? '--' : f.percent + '%' }}</div>
-                        <div class="h-1.5 bg-white/15 rounded-full mt-2 overflow-hidden">
-                            <div class="h-full bg-emerald-400 rounded-full" :style="{ width: (f.percent || 0) + '%' }"></div>
-                        </div>
-                        <p class="text-[11px] text-blue-200 mt-2 leading-snug">{{ f.detail }}</p>
+                <div v-for="(f, key) in score.factors" :key="key" class="stat">
+                    <div class="flex justify-between items-baseline gap-2">
+                        <span class="stat-label">{{ f.label }}</span>
+                        <span class="text-xs text-gray-400">{{ f.weight }}%</span>
                     </div>
+                    <p class="stat-value">{{ f.percent === null ? '--' : f.percent + '%' }}</p>
+                    <div class="h-1 bg-gray-100 rounded-full mt-2 overflow-hidden">
+                        <div class="h-full bg-brand-600 rounded-full" :style="{ width: (f.percent || 0) + '%' }"></div>
+                    </div>
+                    <p class="stat-meta mt-1.5 leading-snug">{{ f.detail }}</p>
                 </div>
             </div>
 
             <!-- My Task KPIs (generated from my own assigned tasks) -->
-            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                <div class="mb-4">
-                    <h3 class="font-extrabold text-gray-900">My Task KPIs · {{ score.month_name }}</h3>
-                    <p class="text-xs text-gray-500">Generated automatically from the tasks assigned to you this month.</p>
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <h3 class="section-title">My task KPIs · {{ score.month_name }}</h3>
+                        <p class="text-xs text-gray-500">Generated automatically from the tasks assigned to you this month.</p>
+                    </div>
                 </div>
-                <TaskKpiGrid :kpis="kpis" />
+                <div class="card-body">
+                    <TaskKpiGrid :kpis="kpis" />
+                </div>
             </div>
 
             <!-- Tabs -->
-            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                <div class="px-6 pt-4 border-b border-gray-100 bg-gray-50/70 flex flex-wrap gap-2">
-                    <button v-for="t in [{ k: 'tasks', l: 'My Tasks' }, { k: 'updates', l: 'Daily Work Updates' }]" :key="t.k"
+            <div class="card">
+                <div class="tabs px-3">
+                    <button v-for="t in [{ k: 'tasks', l: 'My tasks' }, { k: 'updates', l: 'Daily work updates' }]" :key="t.k"
                         type="button" @click="tab = t.k"
-                        :class="tab === t.k ? 'border-blue-600 text-blue-700 bg-white font-extrabold' : 'border-transparent text-gray-500 hover:text-gray-800 font-semibold'"
-                        class="px-4 py-3 text-sm border-b-2 rounded-t-xl transition">
+                        :class="tab === t.k ? 'tab-active' : ''"
+                        class="tab">
                         {{ t.l }}
                     </button>
                 </div>
 
                 <!-- TASKS -->
-                <div v-if="tab === 'tasks'" class="p-6 space-y-5">
-                    <form @submit.prevent="addTask" class="grid grid-cols-1 md:grid-cols-12 gap-3 bg-slate-50 border border-slate-100 rounded-2xl p-4">
-                        <input v-model="newTask.title" type="text" placeholder="Add your own task…" required class="md:col-span-5 rounded-xl border-gray-200 text-sm" />
-                        <input v-model="newTask.due_date" type="date" class="md:col-span-3 rounded-xl border-gray-200 text-sm" />
-                        <select v-model="newTask.priority" class="md:col-span-2 rounded-xl border-gray-200 text-sm">
+                <div v-if="tab === 'tasks'" class="card-body space-y-4">
+                    <form @submit.prevent="addTask" class="grid grid-cols-1 md:grid-cols-12 gap-2">
+                        <input v-model="newTask.title" type="text" placeholder="Add your own task…" required class="input md:col-span-5" />
+                        <input v-model="newTask.due_date" type="date" class="input md:col-span-3" />
+                        <select v-model="newTask.priority" class="select md:col-span-2">
                             <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
                         </select>
-                        <button type="submit" :disabled="newTask.processing" class="md:col-span-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold px-4 py-2.5 disabled:opacity-60">Add Task</button>
-                        <p v-if="newTask.errors.title" class="md:col-span-12 text-xs text-rose-600">{{ newTask.errors.title }}</p>
+                        <button type="submit" :disabled="newTask.processing" class="btn btn-primary md:col-span-2">Add task</button>
+                        <p v-if="newTask.errors.title" class="md:col-span-12 field-error">{{ newTask.errors.title }}</p>
                     </form>
 
-                    <div v-if="!tasks.length" class="p-10 text-center bg-slate-50 rounded-2xl border border-dashed border-gray-300 text-sm text-gray-500">
+                    <div v-if="!tasks.length" class="empty rounded-md border border-dashed border-gray-300">
                         No tasks yet. Add one above or wait for your manager to assign.
                     </div>
 
-                    <div v-for="task in tasks" :key="task.id" class="border border-gray-200 rounded-2xl p-5 bg-white">
+                    <div v-for="task in tasks" :key="task.id" class="rounded-md border border-gray-200 p-4">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <h3 class="font-extrabold text-gray-900">{{ task.title }}</h3>
-                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold" :class="statusStyle[task.status]">{{ statusLabel[task.status] }}</span>
-                                    <span class="text-[11px] font-bold uppercase" :class="priorityStyle[task.priority]">{{ task.priority }}</span>
-                                    <span v-if="task.source === 'assigned'" class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-600 text-[11px] font-bold">Assigned</span>
-                                    <span v-if="task.is_overdue" class="px-2 py-0.5 rounded bg-rose-50 text-rose-600 text-[11px] font-bold">Overdue</span>
+                                    <h3 class="text-sm font-medium text-gray-900">{{ task.title }}</h3>
+                                    <span class="badge" :class="{ pending: 'badge-gray', in_progress: 'badge-sky', submitted: 'badge-yellow', reviewed: 'badge-green' }[task.status]">{{ statusLabel[task.status] }}</span>
+                                    <span class="text-xs capitalize" :class="priorityStyle[task.priority]">{{ task.priority }} priority</span>
+                                    <span v-if="task.source === 'assigned'" class="badge badge-brand">Assigned</span>
+                                    <span v-if="task.is_overdue" class="badge badge-red">Overdue</span>
                                 </div>
                                 <p v-if="task.description" class="text-sm text-gray-600 mt-1">{{ task.description }}</p>
-                                <p class="text-xs text-gray-400 mt-1">
+                                <p class="text-xs text-gray-500 mt-1">
                                     <span v-if="task.due_date">Due {{ task.due_date }}</span><span v-else>No due date</span>
                                     <span v-if="task.creator && task.source === 'assigned'"> · by {{ task.creator.name }}</span>
                                 </p>
                             </div>
                             <div class="w-40 shrink-0">
-                                <div class="flex justify-between text-[11px] text-gray-500 font-bold"><span>Progress</span><span>{{ task.progress }}%</span></div>
-                                <div class="h-2 bg-gray-100 rounded-full mt-1 overflow-hidden"><div class="h-full bg-blue-500" :style="{ width: task.progress + '%' }"></div></div>
+                                <div class="flex justify-between text-xs text-gray-500"><span>Progress</span><span class="tabular-nums">{{ task.progress }}%</span></div>
+                                <div class="h-1.5 bg-gray-100 rounded-full mt-1 overflow-hidden"><div class="h-full bg-brand-600" :style="{ width: task.progress + '%' }"></div></div>
                             </div>
                         </div>
 
                         <!-- Review result -->
-                        <div v-if="task.status === 'reviewed'" class="mt-3 text-xs bg-emerald-50 border border-emerald-100 rounded-xl p-3 text-emerald-800">
-                            <strong>Rating: {{ task.rating }}/5</strong>
+                        <div v-if="task.status === 'reviewed'" class="notice mt-3 border-emerald-200 bg-emerald-50 text-emerald-900 text-[13px]">
+                            <span class="font-medium">Rating: {{ task.rating }}/5</span>
                             <span v-if="task.review_note"> — {{ task.review_note }}</span>
                         </div>
-                        <div v-else-if="task.status === 'submitted'" class="mt-3 text-xs bg-amber-50 border border-amber-100 rounded-xl p-3 text-amber-800">
-                            Submitted — waiting for review. {{ task.submission_note }}
-                            <a v-if="task.submission_link" :href="task.submission_link" target="_blank" rel="noopener" class="underline font-bold ml-1">link</a>
+                        <div v-else-if="task.status === 'submitted'" class="notice notice-warn mt-3 text-[13px]">
+                            Submitted, waiting for review. {{ task.submission_note }}
+                            <a v-if="task.submission_link" :href="task.submission_link" target="_blank" rel="noopener" class="underline font-medium ml-1">link</a>
                         </div>
 
                         <!-- Actions -->
-                        <div v-if="task.status === 'pending' || task.status === 'in_progress'" class="mt-4 flex gap-2">
-                            <button type="button" @click="togglePanel(task, 'progress')" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-bold">Update Progress</button>
-                            <button type="button" @click="togglePanel(task, 'submit')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold">Submit Task</button>
+                        <div v-if="task.status === 'pending' || task.status === 'in_progress'" class="mt-3 flex gap-2">
+                            <button type="button" @click="togglePanel(task, 'progress')" class="btn btn-secondary btn-sm">Update progress</button>
+                            <button type="button" @click="togglePanel(task, 'submit')" class="btn btn-primary btn-sm">Submit task</button>
                         </div>
 
-                        <form v-if="openPanel[task.id] === 'progress'" @submit.prevent="saveProgress(task)" class="mt-3 space-y-2 bg-slate-50 border border-slate-100 rounded-xl p-3">
+                        <form v-if="openPanel[task.id] === 'progress'" @submit.prevent="saveProgress(task)" class="mt-3 space-y-2 rounded-md border border-gray-200 bg-gray-50 p-3">
                             <div class="flex items-center gap-3">
-                                <input v-model.number="progressForms[task.id].progress" type="range" min="0" max="99" class="flex-1" />
-                                <span class="text-sm font-bold w-12 text-right">{{ progressForms[task.id].progress }}%</span>
+                                <input v-model.number="progressForms[task.id].progress" type="range" min="0" max="99" class="flex-1 accent-brand-700" />
+                                <span class="text-sm font-medium w-12 text-right tabular-nums">{{ progressForms[task.id].progress }}%</span>
                             </div>
-                            <textarea v-model="progressForms[task.id].content" rows="2" required placeholder="What did you work on?" class="w-full rounded-xl border-gray-200 text-sm"></textarea>
-                            <button type="submit" :disabled="progressForms[task.id].processing" class="bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold px-4 py-2 disabled:opacity-60">Save Update</button>
+                            <textarea v-model="progressForms[task.id].content" rows="2" required placeholder="What did you work on?" class="textarea"></textarea>
+                            <div class="flex justify-end">
+                                <button type="submit" :disabled="progressForms[task.id].processing" class="btn btn-primary btn-sm">Save update</button>
+                            </div>
                         </form>
 
-                        <form v-if="openPanel[task.id] === 'submit'" @submit.prevent="submitTask(task)" class="mt-3 space-y-2 bg-slate-50 border border-slate-100 rounded-xl p-3">
-                            <textarea v-model="submitForms[task.id].submission_note" rows="3" required placeholder="Describe what you completed…" class="w-full rounded-xl border-gray-200 text-sm"></textarea>
-                            <input v-model="submitForms[task.id].submission_link" type="url" placeholder="Link to work (optional)" class="w-full rounded-xl border-gray-200 text-sm" />
-                            <p v-if="submitForms[task.id].errors.submission_link" class="text-xs text-rose-600">{{ submitForms[task.id].errors.submission_link }}</p>
-                            <button type="submit" :disabled="submitForms[task.id].processing" class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold px-4 py-2 disabled:opacity-60">Confirm Submit</button>
+                        <form v-if="openPanel[task.id] === 'submit'" @submit.prevent="submitTask(task)" class="mt-3 space-y-2 rounded-md border border-gray-200 bg-gray-50 p-3">
+                            <textarea v-model="submitForms[task.id].submission_note" rows="3" required placeholder="Describe what you completed…" class="textarea"></textarea>
+                            <input v-model="submitForms[task.id].submission_link" type="url" placeholder="Link to work (optional)" class="input" />
+                            <p v-if="submitForms[task.id].errors.submission_link" class="field-error">{{ submitForms[task.id].errors.submission_link }}</p>
+                            <div class="flex justify-end">
+                                <button type="submit" :disabled="submitForms[task.id].processing" class="btn btn-primary btn-sm">Confirm submit</button>
+                            </div>
                         </form>
                     </div>
                 </div>
 
                 <!-- DAILY UPDATES -->
-                <div v-if="tab === 'updates'" class="p-6 space-y-5">
+                <div v-if="tab === 'updates'" class="card-body space-y-4">
                     <form @submit.prevent="postDaily" class="space-y-2">
-                        <textarea v-model="dailyUpdate.content" rows="3" required placeholder="What did you work on today?" class="w-full rounded-xl border-gray-200 text-sm"></textarea>
-                        <button type="submit" :disabled="dailyUpdate.processing" class="bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold px-5 py-2.5 disabled:opacity-60">Post Today's Update</button>
+                        <textarea v-model="dailyUpdate.content" rows="3" required placeholder="What did you work on today?" class="textarea"></textarea>
+                        <div class="flex justify-end">
+                            <button type="submit" :disabled="dailyUpdate.processing" class="btn btn-primary">Post today's update</button>
+                        </div>
                     </form>
 
-                    <div v-if="!recentUpdates.length" class="p-8 text-center text-sm text-gray-500 bg-slate-50 rounded-2xl border border-dashed border-gray-300">No updates yet.</div>
+                    <div v-if="!recentUpdates.length" class="empty rounded-md border border-dashed border-gray-300">No updates yet.</div>
                     <ul v-else class="divide-y divide-gray-100">
                         <li v-for="u in recentUpdates" :key="u.id" class="py-3">
-                            <div class="flex items-center gap-2 text-xs text-gray-400">
-                                <span class="font-bold text-gray-600">{{ u.date }}</span>
-                                <span v-if="u.task" class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-600 font-bold">{{ u.task.title }}</span>
-                                <span v-if="u.progress !== null">{{ u.progress }}%</span>
+                            <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                                <span class="font-medium text-gray-700">{{ u.date }}</span>
+                                <span v-if="u.task" class="badge badge-gray">{{ u.task.title }}</span>
+                                <span v-if="u.progress !== null" class="tabular-nums">{{ u.progress }}%</span>
                             </div>
                             <p class="text-sm text-gray-800 mt-1 whitespace-pre-line">{{ u.content }}</p>
                         </li>

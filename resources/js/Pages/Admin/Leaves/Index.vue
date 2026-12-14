@@ -4,73 +4,70 @@
             Manage Leave Requests
         </template>
 
-        <div class="space-y-6">
-            <!-- Summary Cards -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-                    <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Requests</p>
-                    <h4 class="text-3xl font-black text-gray-900 mt-1">{{ leaves.length }}</h4>
+        <div class="space-y-5">
+            <!-- Summary -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div class="stat">
+                    <div class="stat-label">Total requests</div>
+                    <div class="stat-value">{{ leaves.length }}</div>
                 </div>
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-                    <p class="text-xs font-bold text-amber-600 uppercase tracking-wider">Pending Review</p>
-                    <h4 class="text-3xl font-black text-amber-500 mt-1">{{ pendingCount }}</h4>
+                <div class="stat">
+                    <div class="stat-label">Pending review</div>
+                    <div class="stat-value text-amber-600">{{ pendingCount }}</div>
                 </div>
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-                    <p class="text-xs font-bold text-emerald-600 uppercase tracking-wider">Approved</p>
-                    <h4 class="text-3xl font-black text-emerald-600 mt-1">{{ approvedCount }}</h4>
+                <div class="stat">
+                    <div class="stat-label">Approved</div>
+                    <div class="stat-value">{{ approvedCount }}</div>
                 </div>
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-                    <p class="text-xs font-bold text-rose-600 uppercase tracking-wider">Rejected</p>
-                    <h4 class="text-3xl font-black text-rose-600 mt-1">{{ rejectedCount }}</h4>
+                <div class="stat">
+                    <div class="stat-label">Rejected</div>
+                    <div class="stat-value">{{ rejectedCount }}</div>
                 </div>
             </div>
 
-            <!-- Table Card -->
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                <div class="px-6 py-4 bg-gray-50/80 border-b border-gray-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                    <h3 class="text-base font-extrabold text-gray-900">All Employee Leave Requests</h3>
+            <!-- Requests table -->
+            <div class="card">
+                <div class="card-header flex-col md:flex-row items-start md:items-center">
+                    <h3 class="section-title">All leave requests</h3>
 
                     <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
-                        <input
-                            v-model="searchQuery"
-                            type="text"
-                            placeholder="Search employee or reason..."
-                            class="w-full sm:w-56 px-3.5 py-1.5 border border-gray-200 rounded-xl text-xs focus:ring-blue-500 focus:border-blue-500"
-                        />
-                        <div class="flex flex-wrap gap-1">
+                        <div class="segmented">
                             <button
                                 v-for="tab in statusTabs"
                                 :key="tab.value"
                                 type="button"
                                 @click="activeFilter = tab.value"
-                                :class="activeFilter === tab.value
-                                    ? 'bg-slate-900 text-white'
-                                    : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'"
-                                class="px-3 py-1.5 rounded-xl text-xs font-bold transition"
+                                :class="{ 'is-active': activeFilter === tab.value }"
                             >
-                                {{ tab.label }} ({{ tab.count }})
+                                {{ tab.label }}<span class="ml-1 text-gray-400 tabular-nums">{{ tab.count }}</span>
                             </button>
                         </div>
+                        <input
+                            v-model="searchQuery"
+                            type="text"
+                            placeholder="Search employee or reason..."
+                            class="input w-full sm:w-60"
+                        />
                     </div>
                 </div>
 
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead class="bg-white border-b border-gray-100 text-gray-500 text-xs uppercase tracking-wider">
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
                             <tr>
-                                <th class="px-6 py-4 font-semibold">Employee</th>
-                                <th class="px-6 py-4 font-semibold">Leave Type</th>
-                                <th class="px-6 py-4 font-semibold">Duration</th>
-                                <th class="px-6 py-4 font-semibold">Reason</th>
-                                <th class="px-6 py-4 font-semibold text-center">Status</th>
-                                <th class="px-6 py-4 font-semibold text-right">Actions</th>
+                                <th>Employee</th>
+                                <th>Leave type</th>
+                                <th>Duration</th>
+                                <th>Reason</th>
+                                <th>Status</th>
+                                <th class="text-right">Actions</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-100 text-sm">
-                            <tr v-for="leave in filteredLeaves" :key="leave.id" class="hover:bg-slate-50/80 transition">
-                                <td class="px-6 py-4">
+                        <tbody>
+                            <tr v-for="leave in filteredLeaves" :key="leave.id">
+                                <td>
                                     <div class="flex items-center gap-3">
-                                        <div class="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-sm border border-blue-200 overflow-hidden shrink-0">
+                                        <div class="avatar">
                                             <img
                                                 v-if="leave.user?.photo"
                                                 :src="`/storage/${leave.user.photo}`"
@@ -79,47 +76,45 @@
                                             />
                                             <span v-else>{{ leave.user?.name ? leave.user.name.charAt(0).toUpperCase() : 'U' }}</span>
                                         </div>
-                                        <div>
-                                            <p class="font-bold text-gray-900">{{ leave.user?.name }}</p>
-                                            <p class="text-xs text-gray-500">{{ leave.user?.email }}</p>
+                                        <div class="min-w-0">
+                                            <div class="cell-primary">{{ leave.user?.name }}</div>
+                                            <div class="cell-secondary">{{ leave.user?.email }}</div>
                                         </div>
                                     </div>
                                 </td>
-                                <td class="px-6 py-4">
-                                    <span class="px-2.5 py-1 bg-indigo-50 text-indigo-700 font-bold text-xs rounded-lg border border-indigo-100">
-                                        {{ leave.leave_type }}
-                                    </span>
+                                <td>
+                                    <span class="badge badge-gray">{{ leave.leave_type }}</span>
                                 </td>
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    <div class="font-mono text-xs font-semibold text-gray-700">{{ leave.start_date }} → {{ leave.end_date }}</div>
-                                    <div class="text-[11px] text-gray-400 mt-0.5">{{ getDaysBetween(leave.start_date, leave.end_date) }} day(s)</div>
+                                <td class="whitespace-nowrap">
+                                    <div class="text-gray-900 tabular-nums">{{ leave.start_date }} → {{ leave.end_date }}</div>
+                                    <div class="cell-secondary">{{ getDaysBetween(leave.start_date, leave.end_date) }} day(s)</div>
                                 </td>
-                                <td class="px-6 py-4 text-gray-600 text-xs max-w-xs">{{ leave.reason }}</td>
-                                <td class="px-6 py-4 text-center">
-                                    <span v-if="leave.status === 'approved'" class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs font-bold rounded-full">Approved</span>
-                                    <span v-else-if="leave.status === 'rejected'" class="px-3 py-1 bg-rose-100 text-rose-700 text-xs font-bold rounded-full">Rejected</span>
-                                    <span v-else class="px-3 py-1 bg-amber-100 text-amber-700 text-xs font-bold rounded-full">Pending</span>
+                                <td class="max-w-xs text-gray-600">{{ leave.reason }}</td>
+                                <td>
+                                    <span v-if="leave.status === 'approved'" class="badge badge-green">Approved</span>
+                                    <span v-else-if="leave.status === 'rejected'" class="badge badge-red">Rejected</span>
+                                    <span v-else class="badge badge-yellow">Pending</span>
                                 </td>
-                                <td class="px-6 py-4 text-right space-x-2 whitespace-nowrap">
-                                    <button
-                                        v-if="leave.status === 'pending'"
-                                        @click="updateStatus(leave.id, 'approved')"
-                                        class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition"
-                                    >
-                                        Approve
-                                    </button>
-                                    <button
-                                        v-if="leave.status === 'pending'"
-                                        @click="updateStatus(leave.id, 'rejected')"
-                                        class="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-sm transition"
-                                    >
-                                        Reject
-                                    </button>
-                                    <span v-if="leave.status !== 'pending'" class="text-xs text-gray-400 italic">Completed</span>
+                                <td class="text-right whitespace-nowrap">
+                                    <div v-if="leave.status === 'pending'" class="inline-flex items-center gap-1">
+                                        <button
+                                            @click="updateStatus(leave.id, 'approved')"
+                                            class="btn btn-secondary btn-sm"
+                                        >
+                                            Approve
+                                        </button>
+                                        <button
+                                            @click="updateStatus(leave.id, 'rejected')"
+                                            class="btn btn-danger-ghost btn-sm"
+                                        >
+                                            Reject
+                                        </button>
+                                    </div>
+                                    <span v-else class="text-xs text-gray-400">Completed</span>
                                 </td>
                             </tr>
                             <tr v-if="filteredLeaves.length === 0">
-                                <td colspan="6" class="p-10 text-center text-gray-400">No leave requests found.</td>
+                                <td colspan="6" class="empty">No leave requests found.</td>
                             </tr>
                         </tbody>
                     </table>
@@ -183,7 +178,7 @@ const updateStatus = async (id, status) => {
         title: `${status === 'approved' ? 'Approve' : 'Reject'} Leave Request?`,
         text: `Are you sure you want to ${status} this leave request?`,
         confirmButtonText: `Yes, ${status}`,
-        confirmButtonColor: status === 'approved' ? '#059669' : '#dc2626',
+        danger: status === 'rejected',
     });
     if (confirmed) {
         router.patch(route('leaves.update-status', id), {

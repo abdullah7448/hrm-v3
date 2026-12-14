@@ -61,17 +61,30 @@ class ProfileTest extends TestCase
         $this->assertNotNull($user->refresh()->email_verified_at);
     }
 
-    public function test_user_can_delete_their_account(): void
+    private function companyAdmin(): User
+    {
+        \Spatie\Permission\Models\Role::findOrCreate('Company Admin', 'web');
+
+        return tap(User::factory()->create(), fn (User $u) => $u->assignRole('Company Admin'));
+    }
+
+    public function test_employees_cannot_delete_their_own_account(): void
     {
         $user = User::factory()->create();
 
-        $response = $this
-            ->actingAs($user)
-            ->delete('/profile', [
-                'password' => 'password',
-            ]);
+        $this->actingAs($user)
+            ->delete('/profile', ['password' => 'password'])
+            ->assertForbidden();
 
-        $response
+        $this->assertNotNull($user->fresh());
+    }
+
+    public function test_admin_can_delete_their_account(): void
+    {
+        $user = $this->companyAdmin();
+
+        $this->actingAs($user)
+            ->delete('/profile', ['password' => 'password'])
             ->assertSessionHasNoErrors()
             ->assertRedirect('/');
 
@@ -81,16 +94,11 @@ class ProfileTest extends TestCase
 
     public function test_correct_password_must_be_provided_to_delete_account(): void
     {
-        $user = User::factory()->create();
+        $user = $this->companyAdmin();
 
-        $response = $this
-            ->actingAs($user)
+        $this->actingAs($user)
             ->from('/profile')
-            ->delete('/profile', [
-                'password' => 'wrong-password',
-            ]);
-
-        $response
+            ->delete('/profile', ['password' => 'wrong-password'])
             ->assertSessionHasErrors('password')
             ->assertRedirect('/profile');
 

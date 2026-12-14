@@ -1,442 +1,391 @@
 <template>
     <AdminLayout>
         <template #header>
-            <div class="flex flex-nowrap justify-between items-center gap-3 w-full">
-                <div class="flex items-center gap-3 min-w-0">
-                    <span class="truncate">Biometric Attendance</span>
+            Biometric Attendance
+        </template>
+
+        <div class="space-y-5">
+
+            <!-- Header row -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h1 class="page-title">Biometric devices</h1>
+                    <p class="page-subtitle">Fingerprint devices connect over WebSocket; every punch updates today's attendance.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
                         @click="isLivePolling = !isLivePolling"
-                        :class="isLivePolling
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-gray-100 text-gray-500 border-gray-200'"
-                        class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-bold border transition shrink-0"
+                        class="btn btn-secondary"
                         title="Toggle live 2-second auto-refresh"
                     >
-                        <span class="w-2 h-2 rounded-full" :class="isLivePolling ? 'bg-emerald-500 animate-ping' : 'bg-gray-400'"></span>
-                        <span>{{ isLivePolling ? 'LIVE' : 'Paused' }}</span>
+                        <span class="dot" :class="isLivePolling ? 'text-emerald-500' : 'text-gray-400'"></span>
+                        <span>{{ isLivePolling ? 'Live' : 'Paused' }}</span>
                     </button>
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
                     <button
                         type="button"
                         @click="fetchLiveFeed(true)"
-                        class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200 rounded-xl text-sm font-bold transition whitespace-nowrap focus:outline-none"
+                        class="btn btn-secondary"
                     >
                         Refresh
                     </button>
                     <button
                         type="button"
                         @click="openAddModal"
-                        class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-sm transition inline-flex items-center gap-2 shrink-0 whitespace-nowrap"
+                        class="btn btn-primary"
                     >
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                        Add Biometric Device
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                        Add device
                     </button>
                 </div>
             </div>
-        </template>
 
-        <div class="space-y-6">
-
-            <!-- Instant Live Punch Toast Banner -->
+            <!-- Latest live punch -->
             <div
                 v-if="latestPunchBanner"
-                class="bg-emerald-600 text-white px-5 py-3.5 rounded-2xl shadow-lg flex flex-wrap items-center justify-between gap-3"
+                class="notice border-emerald-200 bg-emerald-50 text-emerald-900 flex flex-wrap items-center justify-between gap-3"
             >
-                <div class="flex items-center gap-3">
-                    <div class="relative shrink-0">
-                        <div class="w-11 h-11 rounded-full bg-white/20 border-2 border-white/70 flex items-center justify-center font-extrabold text-sm overflow-hidden shadow">
-                            <img
-                                v-if="latestPunchBanner.user?.photo"
-                                :src="`/storage/${latestPunchBanner.user.photo}`"
-                                :alt="latestPunchBanner.user.name"
-                                class="w-full h-full object-cover"
-                            />
-                            <span v-else>{{ latestPunchBanner.user?.name?.charAt(0) || '?' }}</span>
-                        </div>
-                        <span class="w-3 h-3 rounded-full bg-white border-2 border-emerald-600 absolute -bottom-0.5 -right-0.5 animate-ping"></span>
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="avatar">
+                        <img
+                            v-if="latestPunchBanner.user?.photo"
+                            :src="`/storage/${latestPunchBanner.user.photo}`"
+                            :alt="latestPunchBanner.user.name"
+                            class="w-full h-full object-cover"
+                        />
+                        <span v-else>{{ latestPunchBanner.user?.name?.charAt(0) || '?' }}</span>
                     </div>
-                    <div class="text-sm">
-                        <div class="font-extrabold">New Live Punch Detected!</div>
-                        <div class="text-xs text-emerald-50 mt-0.5">
+                    <div class="min-w-0">
+                        <div class="font-medium">New punch received</div>
+                        <div class="text-xs text-emerald-800">
                             {{ latestPunchBanner.user?.name || `Enroll ID: ${latestPunchBanner.enroll_id}` }}
-                            · {{ formatDateTime(latestPunchBanner.punch_time) }}
+                            · <span class="tabular-nums">{{ formatDateTime(latestPunchBanner.punch_time) }}</span>
                             ({{ latestPunchBanner.status.replace('_', ' ') }})
                         </div>
                     </div>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-1">
                     <Link
                         v-if="latestPunchBanner.user?.id"
                         :href="route('employees.show', latestPunchBanner.user.id)"
-                        class="px-3 py-1.5 bg-white/15 hover:bg-white/25 text-white text-xs font-bold rounded-lg transition"
+                        class="btn btn-ghost btn-sm"
                     >
-                        View Profile
+                        View profile
                     </Link>
                     <button
                         type="button"
                         @click="activeTab = 'logs'; latestPunchBanner = null"
-                        class="px-3 py-1.5 bg-white text-emerald-700 text-xs font-extrabold rounded-lg"
+                        class="btn btn-secondary btn-sm"
                     >
-                        View Log
+                        View log
                     </button>
                 </div>
             </div>
 
-            <!-- Hero Setup Status Banner -->
-            <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-900 p-6 text-white shadow-xl border border-indigo-800/40">
-                <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-blue-500/20 blur-3xl"></div>
-                <div class="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
-                    <div class="flex items-start gap-4">
-                        <div class="w-14 h-14 rounded-2xl bg-blue-500/20 border border-blue-400/30 text-blue-200 flex items-center justify-center shrink-0">
-                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"></path></svg>
-                        </div>
-                        <div>
-                            <h2 class="text-xl font-black tracking-tight">Direct WebSocket Fingerprint Attendance</h2>
-                            <p class="text-xs text-blue-200 mt-1 max-w-2xl">
-                                Connect your fingerprint device directly using <strong class="text-white">Server/Client Mode: WebSocket</strong> and your device's <strong class="text-white">Cloud ID</strong> (e.g. <code class="bg-white/10 px-1.5 py-0.5 rounded font-mono">P4060645</code>). Every punch automatically updates <code class="bg-white/10 px-1.5 py-0.5 rounded font-mono">/company/attendance/today</code>.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-xs shrink-0 w-full lg:w-auto space-y-1.5">
-                        <p class="text-[10px] uppercase tracking-wider text-blue-200 font-bold">
-                            Device Web Server URL {{ wsConfig.is_live_server ? '(Live VPS)' : '(Local LAN)' }}
+            <!-- Device web server URL -->
+            <div class="card">
+                <div class="card-body flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                    <div class="min-w-0">
+                        <h3 class="section-title">Device web server URL <span class="font-normal text-gray-500">{{ wsConfig.is_live_server ? '(live VPS)' : '(local LAN)' }}</span></h3>
+                        <p class="hint max-w-2xl">
+                            On the device set Server/Client mode to <span class="font-medium text-gray-700">WebSocket</span> and register it here by its Cloud ID (e.g. <code class="font-mono">P4060645</code>).
+                            Every punch updates <code class="font-mono">/company/attendance/today</code>.
                         </p>
-                        <div class="flex items-center justify-between gap-2">
-                            <code class="font-mono text-sm font-bold text-emerald-300">{{ wsConfig.ws_url }}</code>
-                            <button type="button" @click="copyText(wsConfig.ws_url, 'WebSocket URL copied!')" class="px-2 py-1 bg-white/15 hover:bg-white/25 rounded-lg text-[11px] font-bold">Copy</button>
+                    </div>
+                    <div class="space-y-2 w-full lg:w-auto shrink-0">
+                        <div class="flex items-center gap-2">
+                            <code class="flex-1 min-w-0 truncate rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1.5 font-mono text-[13px] text-gray-900">{{ wsConfig.ws_url }}</code>
+                            <button type="button" @click="copyText(wsConfig.ws_url, 'WebSocket URL copied!')" class="btn btn-secondary btn-sm">Copy</button>
                         </div>
-                        <div v-if="wsConfig.wss_url && wsConfig.wss_url !== wsConfig.ws_url" class="flex items-center justify-between gap-2 pt-1 border-t border-white/10 text-[11px] text-blue-200">
-                            <span>TLS / SSL Mode: <code class="font-mono text-sky-300 font-semibold">{{ wsConfig.wss_url }}</code></span>
-                            <button type="button" @click="copyText(wsConfig.wss_url, 'WSS TLS URL copied!')" class="px-1.5 py-0.5 bg-white/10 hover:bg-white/20 rounded text-[10px] font-bold">Copy</button>
+                        <div v-if="wsConfig.wss_url && wsConfig.wss_url !== wsConfig.ws_url" class="flex items-center gap-2">
+                            <span class="text-xs text-gray-500 shrink-0">TLS</span>
+                            <code class="flex-1 min-w-0 truncate rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1.5 font-mono text-[13px] text-gray-700">{{ wsConfig.wss_url }}</code>
+                            <button type="button" @click="copyText(wsConfig.wss_url, 'WSS TLS URL copied!')" class="btn btn-secondary btn-sm">Copy</button>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- 4 KPI Cards -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-                    <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Registered Devices</p>
-                    <h4 class="text-3xl font-black text-gray-900 mt-1">{{ liveDevices.length }}</h4>
-                    <p class="text-xs text-emerald-600 font-semibold mt-1">{{ onlineDevicesCount }} online now</p>
+            <!-- Stats -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div class="stat">
+                    <div class="stat-label">Registered devices</div>
+                    <div class="stat-value">{{ liveDevices.length }}</div>
+                    <div class="stat-meta">{{ onlineDevicesCount }} online now</div>
                 </div>
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-                    <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Mapped Employees</p>
-                    <h4 class="text-3xl font-black text-indigo-600 mt-1">{{ mappedEmployeesCount }} / {{ employees.length }}</h4>
-                    <p class="text-xs text-gray-400 mt-1">Have device Enroll ID</p>
+                <div class="stat">
+                    <div class="stat-label">Mapped employees</div>
+                    <div class="stat-value">{{ mappedEmployeesCount }} <span class="text-base font-normal text-gray-400">/ {{ employees.length }}</span></div>
+                    <div class="stat-meta">Have device enroll ID</div>
                 </div>
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-                    <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Processed Punches</p>
-                    <h4 class="text-3xl font-black text-emerald-600 mt-1">{{ processedLogsCount }}</h4>
-                    <p class="text-xs text-gray-400 mt-1">Recent 100 log window</p>
+                <div class="stat">
+                    <div class="stat-label">Processed punches</div>
+                    <div class="stat-value">{{ processedLogsCount }}</div>
+                    <div class="stat-meta">Recent 100 log window</div>
                 </div>
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-                    <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Unmatched Alerts</p>
-                    <h4 class="text-3xl font-black text-amber-500 mt-1">{{ unmatchedLogsCount }}</h4>
-                    <p class="text-xs text-gray-400 mt-1">Needs Enroll ID or Device</p>
+                <div class="stat">
+                    <div class="stat-label">Unmatched</div>
+                    <div class="stat-value" :class="unmatchedLogsCount ? 'text-amber-600' : ''">{{ unmatchedLogsCount }}</div>
+                    <div class="stat-meta">Needs enroll ID or device</div>
                 </div>
             </div>
 
-            <!-- Section Tabs -->
-            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                <div class="px-6 pt-4 border-b border-gray-100 bg-gray-50/70 flex flex-wrap gap-2">
+            <!-- Sections -->
+            <div class="card">
+                <div class="tabs px-3 overflow-x-auto">
                     <button
                         v-for="tab in tabs"
                         :key="tab.key"
                         type="button"
                         @click="activeTab = tab.key"
-                        :class="activeTab === tab.key
-                            ? 'border-blue-600 text-blue-700 bg-white font-extrabold'
-                            : 'border-transparent text-gray-500 hover:text-gray-800 font-semibold'"
-                        class="px-4 py-3 text-sm border-b-2 rounded-t-xl transition flex items-center gap-2"
+                        :class="{ 'tab-active': activeTab === tab.key }"
+                        class="tab inline-flex items-center gap-1.5 whitespace-nowrap"
                     >
                         <span>{{ tab.label }}</span>
-                        <span v-if="tab.badge !== undefined" class="px-2 py-0.5 text-[11px] rounded-full bg-gray-100 text-gray-700 font-bold">
-                            {{ tab.badge }}
-                        </span>
+                        <span v-if="tab.badge !== undefined" class="text-xs text-gray-400 tabular-nums">{{ tab.badge }}</span>
                     </button>
                 </div>
 
-                <!-- ==========================================
-                     TAB 1: DEVICES
-                =========================================== -->
-                <div v-if="activeTab === 'devices'" class="p-6">
+                <!-- Devices -->
+                <div v-if="activeTab === 'devices'" class="p-5">
                     <div v-if="liveDevices.length" class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div
                             v-for="device in liveDevices"
                             :key="device.id"
-                            class="border border-gray-200 rounded-2xl p-5 hover:border-blue-300 transition bg-white flex flex-col justify-between gap-4"
+                            class="border border-gray-200 rounded-lg flex flex-col justify-between"
                         >
-                            <div>
+                            <div class="p-4">
                                 <div class="flex items-start justify-between gap-3">
-                                    <div>
+                                    <div class="min-w-0">
                                         <div class="flex items-center gap-2">
-                                            <span
-                                                class="w-2.5 h-2.5 rounded-full"
-                                                :class="device.is_online ? 'bg-emerald-500 animate-pulse' : 'bg-gray-300'"
-                                            ></span>
-                                            <h3 class="font-extrabold text-gray-900 text-base">{{ device.name }}</h3>
+                                            <span class="dot" :class="device.is_online ? 'text-emerald-500' : 'text-gray-300'"></span>
+                                            <h3 class="text-sm font-semibold text-gray-900 truncate">{{ device.name }}</h3>
                                         </div>
-                                        <div class="flex flex-wrap items-center gap-2 mt-1.5">
-                                            <span class="px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-mono font-bold">
-                                                Cloud ID: {{ device.cloud_id }}
-                                            </span>
-                                            <span v-if="device.company" class="px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">
-                                                {{ device.company.name }}
-                                            </span>
+                                        <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                            <span class="badge badge-gray font-mono">Cloud ID: {{ device.cloud_id }}</span>
+                                            <span v-if="device.company" class="badge badge-gray">{{ device.company.name }}</span>
                                         </div>
                                     </div>
                                     <button
                                         type="button"
                                         @click="toggleDevice(device)"
-                                        :class="device.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'"
-                                        class="px-3 py-1 rounded-full text-xs font-bold"
+                                        :class="device.is_active ? 'badge-green' : 'badge-gray'"
+                                        class="badge cursor-pointer"
+                                        title="Toggle active"
                                     >
                                         {{ device.is_active ? 'Active' : 'Inactive' }}
                                     </button>
                                 </div>
 
-                                <div class="grid grid-cols-2 gap-2 mt-4 text-xs bg-slate-50 rounded-xl p-3 border border-slate-100">
+                                <dl class="grid grid-cols-2 gap-x-4 gap-y-3 mt-4 text-sm">
                                     <div>
-                                        <span class="text-gray-400 block">Status</span>
-                                        <span class="font-bold" :class="device.is_online ? 'text-emerald-600' : 'text-gray-600'">
-                                            {{ device.is_online ? 'Online (Connected)' : 'Offline' }}
-                                        </span>
+                                        <dt class="text-xs text-gray-500">Status</dt>
+                                        <dd :class="device.is_online ? 'text-emerald-700' : 'text-gray-700'">
+                                            {{ device.is_online ? 'Online (connected)' : 'Offline' }}
+                                        </dd>
                                     </div>
                                     <div>
-                                        <span class="text-gray-400 block">Location</span>
-                                        <span class="font-semibold text-gray-800">{{ device.location || 'Not set' }}</span>
+                                        <dt class="text-xs text-gray-500">Location</dt>
+                                        <dd class="text-gray-900">{{ device.location || 'Not set' }}</dd>
                                     </div>
                                     <div>
-                                        <span class="text-gray-400 block">Model / Firmware</span>
-                                        <span class="font-mono text-gray-700">{{ device.model_name || 'Auto-detect' }} {{ device.firmware_version ? `(${device.firmware_version})` : '' }}</span>
+                                        <dt class="text-xs text-gray-500">Model / firmware</dt>
+                                        <dd class="text-gray-700">{{ device.model_name || 'Auto-detect' }} {{ device.firmware_version ? `(${device.firmware_version})` : '' }}</dd>
                                     </div>
                                     <div>
-                                        <span class="text-gray-400 block">IP / Last Seen</span>
-                                        <span class="font-mono text-gray-700">{{ device.ip_address || '--' }}</span>
-                                        <span v-if="device.last_seen_at" class="block text-[10px] text-gray-400">{{ formatDateTime(device.last_seen_at) }}</span>
+                                        <dt class="text-xs text-gray-500">IP / last seen</dt>
+                                        <dd class="text-gray-700 tabular-nums">{{ device.ip_address || '--' }}</dd>
+                                        <dd v-if="device.last_seen_at" class="text-xs text-gray-500 tabular-nums">{{ formatDateTime(device.last_seen_at) }}</dd>
                                     </div>
-                                </div>
+                                </dl>
                             </div>
 
-                            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-gray-100">
-                                <span class="text-xs text-gray-400">
-                                    Total Punches: <strong class="text-gray-700">{{ device.logs_count || 0 }}</strong>
+                            <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t border-gray-200">
+                                <span class="text-xs text-gray-500">
+                                    Total punches: <span class="text-gray-900 tabular-nums">{{ device.logs_count || 0 }}</span>
                                 </span>
-                                <div class="flex items-center gap-2">
-                                    <button
-                                        type="button"
-                                        @click="prefillSimulator(device)"
-                                        class="px-3 py-1.5 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg text-xs font-bold"
-                                    >
-                                        Test Punch
-                                    </button>
-                                    <button
-                                        type="button"
-                                        @click="openEditModal(device)"
-                                        class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold"
-                                    >
-                                        Edit
-                                    </button>
-                                    <button
-                                        type="button"
-                                        @click="deleteDevice(device)"
-                                        class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg text-xs font-bold"
-                                    >
-                                        Delete
-                                    </button>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" @click="prefillSimulator(device)" class="btn btn-ghost btn-sm">Test punch</button>
+                                    <button type="button" @click="openEditModal(device)" class="btn btn-ghost btn-sm">Edit</button>
+                                    <button type="button" @click="deleteDevice(device)" class="btn btn-danger-ghost btn-sm">Delete</button>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <div v-else class="p-10 text-center bg-slate-50 rounded-2xl border border-dashed border-gray-300">
-                        <p class="font-bold text-gray-800 text-base">No biometric devices registered yet.</p>
-                        <p class="text-xs text-gray-500 mt-1">Register your fingerprint machine using its <code class="bg-white px-1.5 py-0.5 rounded border font-mono">Cloud ID</code> (e.g. <code class="bg-white px-1.5 py-0.5 rounded border font-mono">P4060645</code>).</p>
-                        <button
-                            type="button"
-                            @click="openAddModal"
-                            class="mt-4 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-sm"
-                        >
-                            + Register First Device
+                    <div v-else class="empty">
+                        <p>No biometric devices registered yet. Register a device by its Cloud ID (e.g. <code class="font-mono">P4060645</code>).</p>
+                        <button type="button" @click="openAddModal" class="btn btn-primary mt-4">
+                            Register first device
                         </button>
                     </div>
                 </div>
 
-                <!-- ==========================================
-                     TAB 2: EMPLOYEE ENROLL ID MAPPING
-                =========================================== -->
-                <div v-if="activeTab === 'mapping'" class="p-6 space-y-4">
-                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <!-- Employee enroll ID mapping -->
+                <div v-if="activeTab === 'mapping'">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 px-5 py-4">
                         <div>
-                            <h3 class="font-bold text-gray-900">Employee Device Mapping</h3>
-                            <p class="text-xs text-gray-500">Enter each employee's machine <strong>Enroll ID</strong> (and optional RFID card) so biometric punches match them automatically.</p>
+                            <h3 class="section-title">Employee device mapping</h3>
+                            <p class="hint">Enter each employee's device enroll ID (and optional RFID card) so punches match automatically.</p>
                         </div>
                         <input
                             v-model="employeeSearch"
                             type="text"
                             placeholder="Search employee or enroll ID..."
-                            class="w-full sm:w-64 px-3.5 py-2 border-gray-300 rounded-xl text-sm focus:ring-blue-500 focus:border-blue-500"
+                            class="input w-full sm:w-64"
                         />
                     </div>
 
-                    <div class="overflow-x-auto border border-gray-100 rounded-xl">
-                        <table class="w-full text-left border-collapse text-sm">
-                            <thead class="bg-gray-50 border-b border-gray-100 text-gray-500 text-xs uppercase">
+                    <div class="table-wrap border-t border-gray-200">
+                        <table class="data-table">
+                            <thead>
                                 <tr>
-                                    <th class="p-4 font-semibold">Employee</th>
-                                    <th class="p-4 font-semibold">EMP ID / Shift</th>
-                                    <th class="p-4 font-semibold">Device Enroll ID</th>
-                                    <th class="p-4 font-semibold">RFID Card</th>
-                                    <th class="p-4 font-semibold text-right">Save</th>
+                                    <th>Employee</th>
+                                    <th>Emp ID / shift</th>
+                                    <th>Device enroll ID</th>
+                                    <th>RFID card</th>
+                                    <th class="text-right">Save</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-100">
-                                <tr v-for="emp in filteredEmployees" :key="emp.id" class="hover:bg-slate-50/70">
-                                    <td class="p-4">
+                            <tbody>
+                                <tr v-for="emp in filteredEmployees" :key="emp.id">
+                                    <td>
                                         <div class="flex items-center gap-3">
-                                            <div class="w-9 h-9 rounded-full bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center overflow-hidden shrink-0">
+                                            <div class="avatar">
                                                 <img v-if="emp.photo" :src="`/storage/${emp.photo}`" :alt="emp.name" class="w-full h-full object-cover" />
                                                 <span v-else>{{ emp.name?.charAt(0) }}</span>
                                             </div>
-                                            <div>
-                                                <Link :href="route('employees.show', emp.id)" class="font-bold text-gray-900 hover:text-blue-600 transition">
+                                            <div class="min-w-0">
+                                                <Link :href="route('employees.show', emp.id)" class="cell-primary hover:text-brand-700">
                                                     {{ emp.name }}
                                                 </Link>
-                                                <div class="text-xs text-gray-500">{{ emp.designation || emp.email }}</div>
+                                                <div class="cell-secondary">{{ emp.designation || emp.email }}</div>
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="p-4 text-xs">
-                                        <div class="font-mono font-bold text-gray-800">{{ emp.emp_id || '--' }}</div>
-                                        <div class="text-gray-400 capitalize">{{ emp.shift_type || 'morning' }} shift</div>
+                                    <td>
+                                        <div class="text-gray-900 tabular-nums">{{ emp.emp_id || '--' }}</div>
+                                        <div class="cell-secondary capitalize">{{ emp.shift_type || 'morning' }} shift</div>
                                     </td>
-                                    <td class="p-4">
+                                    <td>
                                         <input
                                             v-model="mappingEdits[emp.id].tipsoi_identifier"
                                             type="text"
                                             placeholder="e.g. 1 or 101"
-                                            class="w-32 px-3 py-1.5 border border-gray-300 rounded-lg text-sm font-mono focus:ring-blue-500 focus:border-blue-500"
+                                            class="input w-32 font-mono"
                                         />
                                     </td>
-                                    <td class="p-4">
+                                    <td>
                                         <input
                                             v-model="mappingEdits[emp.id].rfid"
                                             type="text"
                                             placeholder="Optional RFID"
-                                            class="w-32 px-3 py-1.5 border border-gray-300 rounded-lg text-sm font-mono focus:ring-blue-500 focus:border-blue-500"
+                                            class="input w-32 font-mono"
                                         />
                                     </td>
-                                    <td class="p-4 text-right">
+                                    <td class="text-right">
                                         <button
                                             type="button"
                                             @click="saveMapping(emp.id)"
-                                            class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm transition whitespace-nowrap"
+                                            class="btn btn-secondary btn-sm"
                                         >
                                             Save ID
                                         </button>
                                     </td>
                                 </tr>
                                 <tr v-if="filteredEmployees.length === 0">
-                                    <td colspan="5" class="p-8 text-center text-gray-400">No employees found.</td>
+                                    <td colspan="5" class="empty">No employees found.</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
 
-                <!-- ==========================================
-                     TAB 3: LIVE PUNCH LOGS & TEST SIMULATOR
-                =========================================== -->
-                <div v-if="activeTab === 'logs'" class="p-6 space-y-6">
-                    <!-- Test Punch Simulator -->
-                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5">
-                        <h3 class="text-sm font-extrabold text-gray-800 mb-3">Test Punch Simulator (Verify Attendance Sync Anytime)</h3>
+                <!-- Live punch logs & test simulator -->
+                <div v-if="activeTab === 'logs'">
+                    <!-- Test punch simulator -->
+                    <div class="px-5 py-4 border-b border-gray-200">
+                        <h3 class="section-title mb-3">Test punch simulator</h3>
                         <form @submit.prevent="submitSimulatePunch" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
                             <div>
-                                <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Device Cloud ID</label>
-                                <select v-if="liveDevices.length" v-model="simForm.cloud_id" required class="w-full rounded-xl border-gray-300 text-sm font-mono">
-                                    <option value="" disabled>Select Device</option>
+                                <label class="label">Device Cloud ID</label>
+                                <select v-if="liveDevices.length" v-model="simForm.cloud_id" required class="select font-mono">
+                                    <option value="" disabled>Select device</option>
                                     <option v-for="d in liveDevices" :key="d.id" :value="d.cloud_id">{{ d.name }} ({{ d.cloud_id }})</option>
                                 </select>
-                                <input v-else v-model="simForm.cloud_id" type="text" required placeholder="P4060645" class="w-full rounded-xl border-gray-300 text-sm font-mono" />
+                                <input v-else v-model="simForm.cloud_id" type="text" required placeholder="P4060645" class="input font-mono" />
                             </div>
                             <div>
-                                <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Enroll ID</label>
-                                <input v-model="simForm.enroll_id" type="text" required placeholder="e.g. 101" class="w-full rounded-xl border-gray-300 text-sm font-mono" />
+                                <label class="label">Enroll ID</label>
+                                <input v-model="simForm.enroll_id" type="text" required placeholder="e.g. 101" class="input font-mono" />
                             </div>
                             <div>
-                                <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Punch Time</label>
-                                <input v-model="simForm.punch_time" type="datetime-local" class="w-full rounded-xl border-gray-300 text-sm" />
+                                <label class="label">Punch time</label>
+                                <input v-model="simForm.punch_time" type="datetime-local" class="input" />
                             </div>
                             <div>
-                                <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Verify Mode</label>
-                                <select v-model="simForm.verify_mode" class="w-full rounded-xl border-gray-300 text-sm">
+                                <label class="label">Verify mode</label>
+                                <select v-model="simForm.verify_mode" class="select">
                                     <option value="fingerprint">Fingerprint</option>
                                     <option value="card">RFID Card</option>
                                     <option value="face">Face</option>
                                 </select>
                             </div>
-                            <button type="submit" :disabled="simForm.processing" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-xl shadow-sm">
-                                {{ simForm.processing ? 'Sending...' : 'Send Test Punch' }}
+                            <button type="submit" :disabled="simForm.processing" class="btn btn-secondary">
+                                {{ simForm.processing ? 'Sending...' : 'Send test punch' }}
                             </button>
                         </form>
                     </div>
 
-                    <!-- Live Status Strip & Clear All Button -->
-                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 px-1">
+                    <!-- Live status + clear all -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-xs text-gray-500">
                         <div class="flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full" :class="isLivePolling ? 'bg-emerald-500 animate-pulse' : 'bg-gray-300'"></span>
-                            <span>
-                                {{ isLivePolling ? 'Auto-updating every 2 seconds — scan your finger to see it live!' : 'Live auto-refresh paused' }}
-                            </span>
+                            <span class="dot" :class="isLivePolling ? 'text-emerald-500' : 'text-gray-300'"></span>
+                            <span>{{ isLivePolling ? 'Auto-updating every 2 seconds' : 'Live auto-refresh paused' }}</span>
                         </div>
                         <div class="flex items-center gap-3">
-                            <span v-if="lastSyncedLabel" class="font-mono text-gray-400">Last checked: {{ lastSyncedLabel }}</span>
+                            <span v-if="lastSyncedLabel" class="tabular-nums text-gray-400">Last checked {{ lastSyncedLabel }}</span>
                             <button
                                 v-if="liveLogs.length > 0"
                                 type="button"
                                 @click="clearAllLogs"
-                                class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg text-xs font-bold transition"
+                                class="btn btn-danger-ghost btn-xs"
                             >
-                                Clear All Logs
+                                Clear all logs
                             </button>
                         </div>
                     </div>
 
-                    <!-- Logs Table -->
-                    <div class="overflow-x-auto border border-gray-100 rounded-xl">
-                        <table class="w-full text-left border-collapse text-sm">
-                            <thead class="bg-gray-50 border-b border-gray-100 text-gray-500 text-xs uppercase">
+                    <!-- Logs table -->
+                    <div class="table-wrap border-t border-gray-200">
+                        <table class="data-table">
+                            <thead>
                                 <tr>
-                                    <th class="p-4 font-semibold">Punch Time</th>
-                                    <th class="p-4 font-semibold">Device / Cloud ID</th>
-                                    <th class="p-4 font-semibold">Enroll ID</th>
-                                    <th class="p-4 font-semibold">Employee</th>
-                                    <th class="p-4 font-semibold">Status</th>
-                                    <th class="p-4 font-semibold text-right">Action</th>
+                                    <th>Punch time</th>
+                                    <th>Device / Cloud ID</th>
+                                    <th>Enroll ID</th>
+                                    <th>Employee</th>
+                                    <th>Status</th>
+                                    <th class="text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-100">
+                            <tbody>
                                 <tr
                                     v-for="log in liveLogs"
                                     :key="log.id"
-                                    :class="highlightedLogIds.includes(log.id) ? 'bg-emerald-50 transition-colors duration-700' : 'hover:bg-slate-50/70'"
+                                    :class="highlightedLogIds.includes(log.id) ? 'bg-emerald-50 transition-colors duration-700' : ''"
                                 >
-                                    <td class="p-4 font-mono text-xs text-gray-700 whitespace-nowrap">{{ formatDateTime(log.punch_time) }}</td>
-                                    <td class="p-4 text-xs">
-                                        <div class="font-bold text-gray-800">{{ log.device?.name || 'Unregistered' }}</div>
-                                        <div class="font-mono text-gray-400">{{ log.cloud_id }}</div>
+                                    <td class="whitespace-nowrap tabular-nums text-gray-900">{{ formatDateTime(log.punch_time) }}</td>
+                                    <td>
+                                        <div class="text-gray-900">{{ log.device?.name || 'Unregistered' }}</div>
+                                        <div class="cell-secondary font-mono">{{ log.cloud_id }}</div>
                                     </td>
-                                    <td class="p-4 font-mono font-bold text-indigo-700 text-xs">{{ log.enroll_id }}</td>
-                                    <td class="p-4 text-xs">
+                                    <td class="font-mono text-gray-900">{{ log.enroll_id }}</td>
+                                    <td>
                                         <div v-if="log.user" class="flex items-center gap-3">
                                             <Link
                                                 :href="route('employees.show', log.user.id)"
-                                                class="w-10 h-10 rounded-full bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center overflow-hidden shrink-0 border-2 border-white shadow-sm ring-1 ring-blue-100 hover:ring-blue-400 transition"
+                                                class="avatar hover:ring-2 hover:ring-brand-200"
                                                 :title="`View ${log.user.name}'s profile`"
                                             >
                                                 <img
@@ -450,179 +399,178 @@
                                             <div class="min-w-0">
                                                 <Link
                                                     :href="route('employees.show', log.user.id)"
-                                                    class="font-bold text-gray-900 hover:text-blue-600 transition block truncate"
+                                                    class="cell-primary hover:text-brand-700 block truncate"
                                                 >
                                                     {{ log.user.name }}
                                                 </Link>
-                                                <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-gray-500">
-                                                    <span v-if="log.user.emp_id" class="font-mono text-gray-500">{{ log.user.emp_id }}</span>
-                                                    <span v-if="log.user.designation" class="text-gray-400">· {{ log.user.designation }}</span>
-                                                    <span v-if="log.verify_mode" class="px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded capitalize font-semibold">
-                                                        {{ log.verify_mode }}
-                                                    </span>
+                                                <div class="cell-secondary flex flex-wrap items-center gap-1">
+                                                    <span v-if="log.user.emp_id" class="tabular-nums">{{ log.user.emp_id }}</span>
+                                                    <span v-if="log.user.designation">· {{ log.user.designation }}</span>
+                                                    <span v-if="log.verify_mode" class="capitalize">· {{ log.verify_mode }}</span>
                                                 </div>
                                             </div>
                                         </div>
                                         <div v-else class="flex items-center gap-3">
-                                            <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-700 font-bold text-xs flex items-center justify-center shrink-0 border border-amber-200">
-                                                ?
-                                            </div>
+                                            <div class="avatar">?</div>
                                             <div>
-                                                <span class="text-amber-600 font-semibold italic">Not matched</span>
-                                                <div v-if="log.verify_mode" class="text-[11px] text-gray-400 capitalize">{{ log.verify_mode }}</div>
+                                                <span class="text-amber-700">Not matched</span>
+                                                <div v-if="log.verify_mode" class="cell-secondary capitalize">{{ log.verify_mode }}</div>
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="p-4">
+                                    <td>
                                         <span
                                             :class="{
-                                                'bg-emerald-100 text-emerald-700': log.status === 'processed',
-                                                'bg-amber-100 text-amber-700': log.status === 'unmatched_user',
-                                                'bg-rose-100 text-rose-700': log.status === 'unregistered_device',
-                                                'bg-gray-100 text-gray-600': log.status === 'ignored_duplicate',
+                                                'badge-green': log.status === 'processed',
+                                                'badge-yellow': log.status === 'unmatched_user',
+                                                'badge-red': log.status === 'unregistered_device',
+                                                'badge-gray': log.status === 'ignored_duplicate',
                                             }"
-                                            class="px-2.5 py-1 rounded-full text-[11px] font-bold capitalize"
+                                            class="badge capitalize"
                                         >
                                             {{ log.status.replace('_', ' ') }}
                                         </span>
-                                        <div v-if="log.message" class="text-[11px] text-gray-500 mt-1 max-w-xs">{{ formatMessageTimes12h(log.message) }}</div>
+                                        <div v-if="log.message" class="cell-secondary mt-1 max-w-xs">{{ formatMessageTimes12h(log.message) }}</div>
                                     </td>
-                                    <td class="p-4 text-right whitespace-nowrap space-x-1.5">
-                                        <button
-                                            v-if="log.status === 'unmatched_user' || log.status === 'unregistered_device'"
-                                            type="button"
-                                            @click="reprocessLog(log)"
-                                            class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold"
-                                        >
-                                            Reprocess
-                                        </button>
-                                        <button
-                                            type="button"
-                                            @click="deleteLog(log)"
-                                            class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg text-xs font-bold"
-                                        >
-                                            Remove
-                                        </button>
+                                    <td class="text-right whitespace-nowrap">
+                                        <div class="inline-flex items-center gap-1">
+                                            <button
+                                                v-if="log.status === 'unmatched_user' || log.status === 'unregistered_device'"
+                                                type="button"
+                                                @click="reprocessLog(log)"
+                                                class="btn btn-ghost btn-sm"
+                                            >
+                                                Reprocess
+                                            </button>
+                                            <button
+                                                type="button"
+                                                @click="deleteLog(log)"
+                                                class="btn btn-danger-ghost btn-sm"
+                                            >
+                                                Remove
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                                 <tr v-if="liveLogs.length === 0">
-                                    <td colspan="6" class="p-10 text-center text-gray-400">No biometric punch logs received yet.</td>
+                                    <td colspan="6" class="empty">No biometric punch logs received yet.</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
 
-                <!-- ==========================================
-                     TAB 4: DEVICE SETUP GUIDE
-                =========================================== -->
-                <div v-if="activeTab === 'guide'" class="p-6 space-y-5 text-sm">
-                    <div class="bg-blue-50 border border-blue-100 rounded-2xl p-5">
-                        <h3 class="font-extrabold text-blue-900 text-base mb-2">Step-by-Step Setup (Tipsoi / Fingerprint Machine → Live VPS or Local PC)</h3>
-                        <ol class="list-decimal list-inside space-y-3 text-blue-950/90 text-sm">
-                            <li>
-                                <strong>Register your machine here:</strong> Go to the <strong>Devices</strong> tab, click <strong>+ Add Biometric Device</strong>, and enter your machine's <strong>Cloud ID / Serial No</strong> (e.g. <code class="bg-white px-1.5 py-0.5 rounded font-mono">P4060645</code>).
-                            </li>
-                            <li>
-                                <strong>Map your employees:</strong> Go to the <strong>Employee Mapping</strong> tab and enter each employee's machine <strong>Enroll ID</strong> (the user ID number stored inside the fingerprint machine).
-                            </li>
-                            <li>
-                                <strong>Keep the Biometric WebSocket Server running (Port {{ wsConfig.port || 7788 }}):</strong>
-                                <div class="mt-2 space-y-2">
-                                    <div>
-                                        <span class="text-xs font-bold text-blue-900 block mb-1">On Live Ubuntu / Linux VPS (Recommended with PM2 + Firewall open):</span>
-                                        <div class="bg-gray-900 text-emerald-300 p-3 rounded-xl font-mono text-xs flex items-center justify-between gap-2">
-                                            <span class="break-all">sudo ufw allow {{ wsConfig.port || 7788 }}/tcp && {{ wsConfig.pm2_command || 'pm2 start scripts/biometric-ws-server.mjs --name bluhrm-biometric && pm2 save' }}</span>
-                                            <button type="button" @click="copyText(`sudo ufw allow ${wsConfig.port || 7788}/tcp && ${wsConfig.pm2_command || 'pm2 start scripts/biometric-ws-server.mjs --name bluhrm-biometric && pm2 save'}`, 'VPS PM2 command copied!')" class="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-sans font-bold shrink-0">Copy</button>
-                                        </div>
-                                        <p class="text-[11px] text-blue-800 mt-1">
-                                            Note: Also allow inbound TCP port <code class="bg-white px-1 rounded font-mono font-bold">{{ wsConfig.port || 7788 }}</code> in your VPS provider panel (AWS / DigitalOcean / Hostinger / Contabo Security Group). Use your <strong>VPS Public IP</strong> directly instead of a Cloudflare-proxied domain, because Cloudflare blocks port {{ wsConfig.port || 7788 }}.
-                                        </p>
+                <!-- Device setup guide -->
+                <div v-if="activeTab === 'guide'" class="p-5 text-sm text-gray-700">
+                    <h3 class="section-title mb-3">Setup steps (Tipsoi / fingerprint device to live VPS or local PC)</h3>
+                    <ol class="list-decimal pl-5 space-y-4 marker:text-gray-400">
+                        <li>
+                            <span class="font-medium text-gray-900">Register the device.</span>
+                            In the Devices tab click Add device and enter the device's Cloud ID / serial no (e.g. <code class="font-mono">P4060645</code>).
+                        </li>
+                        <li>
+                            <span class="font-medium text-gray-900">Map employees.</span>
+                            In the Employee mapping tab enter each employee's enroll ID (the user ID stored on the device).
+                        </li>
+                        <li>
+                            <span class="font-medium text-gray-900">Keep the biometric WebSocket server running (port {{ wsConfig.port || 7788 }}).</span>
+                            <div class="mt-2 space-y-3">
+                                <div>
+                                    <div class="text-xs text-gray-500 mb-1">Live Ubuntu / Linux VPS (recommended, with PM2 and the firewall port open)</div>
+                                    <div class="flex items-start gap-2">
+                                        <code class="flex-1 min-w-0 break-all rounded-md border border-gray-200 bg-gray-50 px-3 py-2 font-mono text-xs text-gray-800">sudo ufw allow {{ wsConfig.port || 7788 }}/tcp && {{ wsConfig.pm2_command || 'pm2 start scripts/biometric-ws-server.mjs --name bluhrm-biometric && pm2 save' }}</code>
+                                        <button type="button" @click="copyText(`sudo ufw allow ${wsConfig.port || 7788}/tcp && ${wsConfig.pm2_command || 'pm2 start scripts/biometric-ws-server.mjs --name bluhrm-biometric && pm2 save'}`, 'VPS PM2 command copied!')" class="btn btn-secondary btn-sm">Copy</button>
                                     </div>
-                                    <div>
-                                        <span class="text-xs font-bold text-blue-900 block mb-1">On Local PC / Manual Test:</span>
-                                        <div class="bg-gray-900 text-emerald-300 p-3 rounded-xl font-mono text-xs flex items-center justify-between gap-2">
-                                            <span>{{ wsConfig.command }}</span>
-                                            <button type="button" @click="copyText(wsConfig.command, 'Command copied!')" class="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-sans font-bold">Copy</button>
-                                        </div>
+                                    <p class="hint">
+                                        Also allow inbound TCP port <code class="font-mono">{{ wsConfig.port || 7788 }}</code> in your VPS provider's firewall / security group.
+                                        Use the VPS public IP rather than a Cloudflare-proxied domain, because Cloudflare blocks port {{ wsConfig.port || 7788 }}.
+                                    </p>
+                                </div>
+                                <div>
+                                    <div class="text-xs text-gray-500 mb-1">Local PC / manual test</div>
+                                    <div class="flex items-start gap-2">
+                                        <code class="flex-1 min-w-0 break-all rounded-md border border-gray-200 bg-gray-50 px-3 py-2 font-mono text-xs text-gray-800">{{ wsConfig.command }}</code>
+                                        <button type="button" @click="copyText(wsConfig.command, 'Command copied!')" class="btn btn-secondary btn-sm">Copy</button>
                                     </div>
                                 </div>
-                            </li>
-                            <li>
-                                <strong>Configure the Tipsoi / Fingerprint Device Menu:</strong>
-                                <ul class="list-disc list-inside ml-5 mt-1.5 space-y-1 text-xs text-blue-900">
-                                    <li>Connect the machine to WiFi or Ethernet with internet access (make sure DNS &amp; Gateway are valid).</li>
-                                    <li>Set <strong>Server / Client Mode</strong> = <code class="bg-white px-1.5 py-0.5 rounded font-mono font-bold">WebSocket</code></li>
-                                    <li>Set <strong>Web Server URL</strong> = <code class="bg-white px-1.5 py-0.5 rounded font-mono font-bold">{{ wsConfig.ws_url }}</code> (or <code class="bg-white px-1.5 py-0.5 rounded font-mono">{{ wsConfig.wss_url }}</code> if SSL/TLS is enabled on the device, or Server IP <code class="bg-white px-1.5 py-0.5 rounded font-mono font-bold">{{ wsConfig.host }}</code> &amp; Port <code class="bg-white px-1.5 py-0.5 rounded font-mono font-bold">{{ wsConfig.port || 7788 }}</code>).</li>
-                                    <li>Save &amp; reboot the machine. Within seconds it will connect and show <strong>Online</strong> here!</li>
-                                </ul>
-                            </li>
-                        </ol>
-                    </div>
+                            </div>
+                        </li>
+                        <li>
+                            <span class="font-medium text-gray-900">Configure the device menu.</span>
+                            <ul class="list-disc pl-5 mt-1.5 space-y-1 text-gray-600 marker:text-gray-300">
+                                <li>Connect it to WiFi or Ethernet with internet access (valid DNS and gateway).</li>
+                                <li>Set Server / Client mode to <code class="font-mono text-gray-900">WebSocket</code>.</li>
+                                <li>Set Web Server URL to <code class="font-mono text-gray-900">{{ wsConfig.ws_url }}</code> (or <code class="font-mono">{{ wsConfig.wss_url }}</code> if SSL/TLS is enabled on the device, or server IP <code class="font-mono text-gray-900">{{ wsConfig.host }}</code> and port <code class="font-mono text-gray-900">{{ wsConfig.port || 7788 }}</code>).</li>
+                                <li>Save and reboot the device. It connects within seconds and shows as Online here.</li>
+                            </ul>
+                        </li>
+                    </ol>
                 </div>
             </div>
         </div>
 
-        <!-- Add / Edit Device Modal -->
-        <div v-if="showDeviceModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" @click.self="showDeviceModal = false">
-            <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-lg overflow-hidden">
-                <div class="px-6 py-4 bg-gray-50 border-b border-gray-100 flex justify-between items-center">
-                    <h3 class="font-extrabold text-gray-900 text-base">
-                        {{ editingDevice ? 'Edit Biometric Device' : 'Add Biometric Device' }}
+        <!-- Add / edit device modal -->
+        <div v-if="showDeviceModal" class="fixed inset-0 z-50 bg-gray-900/40 flex items-center justify-center p-4" @click.self="showDeviceModal = false">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-lg">
+                <div class="px-5 py-4 border-b border-gray-200 flex justify-between items-center">
+                    <h3 class="text-base font-semibold text-gray-900">
+                        {{ editingDevice ? 'Edit biometric device' : 'Add biometric device' }}
                     </h3>
-                    <button @click="showDeviceModal = false" class="text-gray-400 hover:text-gray-700 p-1">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    <button @click="showDeviceModal = false" class="btn btn-ghost btn-icon -mr-2" title="Close">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
                 </div>
 
-                <form @submit.prevent="submitDevice" class="p-6 space-y-4">
-                    <div v-if="isGlobalMode && !editingDevice">
-                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Company *</label>
-                        <select v-model="deviceForm.company_id" required class="w-full rounded-xl border-gray-300 text-sm">
-                            <option value="" disabled>Select Company</option>
-                            <option v-for="c in companies" :key="c.id" :value="c.id">{{ c.name }}</option>
-                        </select>
-                        <p v-if="deviceForm.errors.company_id" class="text-rose-500 text-xs mt-1">{{ deviceForm.errors.company_id }}</p>
+                <form @submit.prevent="submitDevice">
+                    <div class="px-5 py-4 space-y-4">
+                        <div v-if="isGlobalMode && !editingDevice">
+                            <label class="label">Company *</label>
+                            <select v-model="deviceForm.company_id" required class="select">
+                                <option value="" disabled>Select company</option>
+                                <option v-for="c in companies" :key="c.id" :value="c.id">{{ c.name }}</option>
+                            </select>
+                            <p v-if="deviceForm.errors.company_id" class="field-error">{{ deviceForm.errors.company_id }}</p>
+                        </div>
+
+                        <div>
+                            <label class="label">Device name *</label>
+                            <input v-model="deviceForm.name" type="text" required placeholder="e.g. Main Gate Fingerprint" class="input" />
+                            <p v-if="deviceForm.errors.name" class="field-error">{{ deviceForm.errors.name }}</p>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="label">Cloud ID *</label>
+                                <input v-model="deviceForm.cloud_id" type="text" required placeholder="e.g. P4060645" class="input font-mono" />
+                                <p v-if="deviceForm.errors.cloud_id" class="field-error">{{ deviceForm.errors.cloud_id }}</p>
+                            </div>
+                            <div>
+                                <label class="label">Device ID <span class="font-normal text-gray-400">(optional)</span></label>
+                                <input v-model="deviceForm.device_id_number" type="text" placeholder="e.g. 1" class="input font-mono" />
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="label">Location</label>
+                                <input v-model="deviceForm.location" type="text" placeholder="e.g. Reception Desk" class="input" />
+                            </div>
+                            <div>
+                                <label class="label">Device IP <span class="font-normal text-gray-400">(optional)</span></label>
+                                <input v-model="deviceForm.ip_address" type="text" placeholder="e.g. 192.168.1.201" class="input font-mono" />
+                            </div>
+                        </div>
+
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                            <input v-model="deviceForm.is_active" type="checkbox" class="rounded border-gray-300 text-brand-700 focus:ring-brand-600" />
+                            <span>Active (accept live punches)</span>
+                        </label>
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Device Name *</label>
-                        <input v-model="deviceForm.name" type="text" required placeholder="e.g. Main Gate Fingerprint" class="w-full rounded-xl border-gray-300 text-sm" />
-                        <p v-if="deviceForm.errors.name" class="text-rose-500 text-xs mt-1">{{ deviceForm.errors.name }}</p>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Cloud ID *</label>
-                            <input v-model="deviceForm.cloud_id" type="text" required placeholder="e.g. P4060645" class="w-full rounded-xl border-gray-300 text-sm font-mono" />
-                            <p v-if="deviceForm.errors.cloud_id" class="text-rose-500 text-xs mt-1">{{ deviceForm.errors.cloud_id }}</p>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Device ID (Optional)</label>
-                            <input v-model="deviceForm.device_id_number" type="text" placeholder="e.g. 1" class="w-full rounded-xl border-gray-300 text-sm font-mono" />
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Location</label>
-                            <input v-model="deviceForm.location" type="text" placeholder="e.g. Reception Desk" class="w-full rounded-xl border-gray-300 text-sm" />
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Device IP (Optional)</label>
-                            <input v-model="deviceForm.ip_address" type="text" placeholder="e.g. 192.168.1.201" class="w-full rounded-xl border-gray-300 text-sm font-mono" />
-                        </div>
-                    </div>
-
-                    <label class="inline-flex items-center gap-2 text-sm text-gray-700 font-semibold cursor-pointer">
-                        <input v-model="deviceForm.is_active" type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
-                        <span>Active (Accept live punches)</span>
-                    </label>
-
-                    <div class="flex justify-end gap-2 pt-3 border-t border-gray-100">
-                        <button type="button" @click="showDeviceModal = false" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-bold rounded-xl">Cancel</button>
-                        <button type="submit" :disabled="deviceForm.processing" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-sm disabled:opacity-50">
-                            {{ deviceForm.processing ? 'Saving...' : (editingDevice ? 'Update Device' : 'Save Device') }}
+                    <div class="flex justify-end gap-2 px-5 py-3 border-t border-gray-200 bg-gray-50/60 rounded-b-lg">
+                        <button type="button" @click="showDeviceModal = false" class="btn btn-secondary">Cancel</button>
+                        <button type="submit" :disabled="deviceForm.processing" class="btn btn-primary">
+                            {{ deviceForm.processing ? 'Saving...' : (editingDevice ? 'Update device' : 'Save device') }}
                         </button>
                     </div>
                 </form>
@@ -819,7 +767,7 @@ const deleteDevice = async (device) => {
         title: 'Delete Biometric Device?',
         text: `Remove "${device.name}" (Cloud ID: ${device.cloud_id})?`,
         confirmButtonText: 'Yes, Delete',
-        confirmButtonColor: '#dc2626',
+        danger: true,
     });
     if (confirmed) {
         router.delete(route('biometric.devices.destroy', device.id), { preserveScroll: true });
@@ -854,7 +802,7 @@ const deleteLog = async (log) => {
         title: 'Remove Punch Log?',
         text: `Remove log for Enroll ID ${log.enroll_id} (${formatDateTime(log.punch_time)})? Attendance records will not be deleted.`,
         confirmButtonText: 'Yes, Remove',
-        confirmButtonColor: '#dc2626',
+        danger: true,
     });
     if (confirmed) {
         router.delete(route('biometric.logs.destroy', log.id), {
@@ -871,7 +819,7 @@ const clearAllLogs = async () => {
         title: 'Clear All Biometric Logs?',
         text: 'This will remove all biometric punch logs shown here. Already recorded employee attendance will remain safe.',
         confirmButtonText: 'Yes, Clear All',
-        confirmButtonColor: '#dc2626',
+        danger: true,
     });
     if (confirmed) {
         router.delete(route('biometric.logs.clear'), {

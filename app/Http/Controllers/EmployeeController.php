@@ -310,13 +310,13 @@ class EmployeeController extends Controller
             'is_active'         => 'required|boolean',
             'tipsoi_identifier' => 'nullable|string|max:255|unique:users,tipsoi_identifier',
             'rfid'              => 'nullable|string|max:255',
-            'joining_date'      => 'nullable|date', // 🟢 Joining Date Rule
+            'joining_date'      => 'nullable|date', // Joining Date Rule
             'resume'            => 'nullable|file|mimes:pdf,doc,docx|max:2048',
             'nid'               => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
             'certificate'       => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
             'iq_pdf'            => 'nullable|file|mimes:pdf|max:5120',
             'photo'             => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
-            'deed_paper'        => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120', // 🟢 Deed Paper Rule
+            'deed_paper'        => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120', // Deed Paper Rule
         ]);
 
         $data = $request->only('name', 'email', 'phone', 'emp_id', 'designation', 'department', 'basic_salary', 'shift_type', 'shift_id', 'is_active', 'tipsoi_identifier', 'rfid', 'joining_date');
@@ -339,7 +339,7 @@ class EmployeeController extends Controller
         $temporaryPassword = \App\Services\CandidateApprovalService::temporaryPassword();
         $data['password'] = Hash::make($temporaryPassword);
 
-        // 🟢 Default Joining Date Logic (Jodi form theke na ashe tahole ajker date nibe)
+        // Default Joining Date Logic (Jodi form theke na ashe tahole ajker date nibe)
         if (empty($data['joining_date'])) {
             $data['joining_date'] = \Carbon\Carbon::today()->toDateString();
         }
@@ -575,13 +575,13 @@ class EmployeeController extends Controller
             'is_active'         => 'required|boolean',
             'tipsoi_identifier' => 'nullable|string|max:255|unique:users,tipsoi_identifier,' . $employee->id,
             'rfid'              => 'nullable|string|max:255',
-            'joining_date'      => 'nullable|date', // 🟢 Joining Date Rule
+            'joining_date'      => 'nullable|date', // Joining Date Rule
             'resume'            => 'nullable|file|mimes:pdf,doc,docx|max:2048',
             'nid'               => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
             'certificate'       => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
             'iq_pdf'            => 'nullable|file|mimes:pdf|max:5120',
             'photo'             => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
-            'deed_paper'        => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120', // 🟢 Deed Paper Rule
+            'deed_paper'        => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120', // Deed Paper Rule
         ]);
 
         $data = $request->only('name', 'email', 'phone', 'emp_id', 'designation', 'department', 'basic_salary', 'shift_type', 'shift_id', 'is_active', 'tipsoi_identifier', 'rfid', 'joining_date');
@@ -755,13 +755,13 @@ class EmployeeController extends Controller
             ->orderBy('in_time')
             ->get();
 
-        // 🟢 ফানেল থেকে আসা ক্যান্ডিডেটের ক্ষেত্রে assessment রিলেশনশিপসহ ডাটা আনা হলো
+        // ফানেল থেকে আসা ক্যান্ডিডেটের ক্ষেত্রে assessment রিলেশনশিপসহ ডাটা আনা হলো
         $candidateData = \App\Models\Candidate::with('assessment')
                                             ->where('email', $employee->email)
                                             ->where('company_id', $companyId)
                                             ->first();
 
-        // 🟢 IQ টেস্টের প্রশ্নগুলো আনা হলো (যাতে ফানেলের উত্তরগুলোর সাথে ম্যাপ করা যায়)
+        // IQ টেস্টের প্রশ্নগুলো আনা হলো (যাতে ফানেলের উত্তরগুলোর সাথে ম্যাপ করা যায়)
         $globalIQ = \App\Models\Question::getGlobalIQQuestions();
         $companyQuestions = \App\Models\Question::where('company_id', $companyId)->get()->toArray();
         $questions = array_merge($globalIQ, $companyQuestions);
@@ -1009,12 +1009,13 @@ class EmployeeController extends Controller
             'employeeShift'   => $employeeShift,
             'shifts'          => $companyShifts,
             'candidateData'   => $candidateData,
-            'questions'       => $questions, // 🟢 IQ প্রশ্নগুলো ভিউতে পাঠানো হলো
+            'questions'       => $questions, // IQ প্রশ্নগুলো ভিউতে পাঠানো হলো
             'attendances'     => $completeAttendanceList,
             'attSummary'      => $attSummary,
             'todayAttendance' => $todayAttendance,
             'filterDate'      => $filterDate,
             'payroll'         => $payroll, 
+            'company'         => $employee->company()->first(['id', 'name', 'email', 'phone', 'domain']),
         ]);
     }
 

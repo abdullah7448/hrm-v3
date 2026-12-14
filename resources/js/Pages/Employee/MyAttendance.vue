@@ -4,336 +4,238 @@
             My Attendance History
         </template>
 
-        <div class="space-y-6">
+        <div class="space-y-5">
 
-            <!-- Hero Header & Month Navigator -->
-            <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-900 p-6 sm:p-7 text-white shadow-xl border border-indigo-800/40">
-                <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-blue-500/20 blur-3xl"></div>
-                <div class="pointer-events-none absolute -bottom-24 -left-16 w-64 h-64 rounded-full bg-indigo-500/20 blur-3xl"></div>
-
-                <div class="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-6">
-                    <!-- Left: Employee Identity -->
-                    <div class="flex items-center gap-4 text-center sm:text-left">
-                        <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-500 to-indigo-400 p-0.5 shadow-lg shrink-0">
-                            <div class="w-full h-full rounded-[14px] overflow-hidden bg-slate-800 flex items-center justify-center">
-                                <img
-                                    v-if="$page.props.auth?.user?.photo"
-                                    :src="$page.props.auth.user.photo"
-                                    :alt="$page.props.auth?.user?.name || 'User'"
-                                    class="w-full h-full object-cover"
-                                />
-                                <span v-else class="text-2xl font-black text-white">
-                                    {{ $page.props.auth?.user?.name?.charAt(0)?.toUpperCase() || 'E' }}
+            <!-- Header row: identity + month navigator -->
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="avatar h-10 w-10 text-sm">
+                        <img
+                            v-if="$page.props.auth?.user?.photo"
+                            :src="$page.props.auth.user.photo"
+                            :alt="$page.props.auth?.user?.name || 'User'"
+                            class="w-full h-full object-cover"
+                        />
+                        <span v-else>{{ $page.props.auth?.user?.name?.charAt(0)?.toUpperCase() || 'E' }}</span>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="page-title">{{ summary.month_name || 'Attendance log' }}</h1>
+                        <p class="page-subtitle">
+                            {{ $page.props.auth?.user?.name }}
+                            <span v-if="$page.props.auth?.user?.emp_id" class="tabular-nums"> · {{ $page.props.auth.user.emp_id }}</span>
+                            <span v-if="$page.props.auth?.user?.designation"> · {{ $page.props.auth.user.designation }}</span>
+                            <span v-if="summary.total_working_minutes"> · Logged {{ formatDuration(summary.total_working_minutes) }}</span>
+                        </p>
+                        <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                            <span class="badge badge-gray">
+                                <span class="capitalize">{{ employeeShift?.name || (($page.props.auth?.user?.shift_type || 'morning') + ' Shift') }}</span>
+                                <span v-if="employeeShift?.in_time && employeeShift?.out_time" class="tabular-nums text-gray-500">
+                                    {{ formatTime12h(employeeShift.in_time) }} – {{ formatTime12h(employeeShift.out_time) }}
                                 </span>
-                            </div>
-                        </div>
-                        <div>
-                            <div class="flex flex-wrap items-center gap-2 mb-1">
-                                <span v-if="$page.props.auth?.user?.emp_id" class="px-2.5 py-0.5 rounded-full bg-blue-500/25 border border-blue-400/30 text-blue-200 text-xs font-mono font-bold">
-                                    {{ $page.props.auth.user.emp_id }}
-                                </span>
-                                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold">
-                                    {{ employeeShift?.name || (($page.props.auth?.user?.shift_type || 'morning') + ' Shift') }}
-                                    <span v-if="employeeShift?.in_time && employeeShift?.out_time" class="font-mono text-emerald-100/90 ml-1">
-                                        ({{ formatTime12h(employeeShift.in_time) }} – {{ formatTime12h(employeeShift.out_time) }})
-                                    </span>
-                                </span>
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/30 text-emerald-100 text-[11px] font-bold">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-ping"></span>
-                                    Live Sync
-                                </span>
-                            </div>
-                            <h2 class="text-xl sm:text-2xl font-black tracking-tight text-white">
-                                {{ summary.month_name || 'Attendance Log' }}
-                            </h2>
-                            <p class="text-xs text-blue-200 mt-0.5">
-                                {{ $page.props.auth?.user?.name }}
-                                <span v-if="$page.props.auth?.user?.designation"> · {{ $page.props.auth.user.designation }}</span>
-                                <span v-if="summary.total_working_minutes"> · Logged {{ formatDuration(summary.total_working_minutes) }}</span>
-                            </p>
+                            </span>
+                            <span class="badge badge-green">
+                                <span class="dot"></span>
+                                Live sync
+                            </span>
                         </div>
                     </div>
+                </div>
 
-                    <!-- Right: Month Picker & Navigation Controls -->
-                    <div class="flex flex-wrap items-center justify-center gap-2 bg-white/10 backdrop-blur-md border border-white/15 p-2 rounded-2xl">
-                        <button
-                            type="button"
-                            @click="stepMonth(-1)"
-                            class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition"
-                            title="Previous Month"
-                        >
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
-                        </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        @click="stepMonth(-1)"
+                        class="btn btn-secondary btn-icon h-9 w-9"
+                        title="Previous Month"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
 
-                        <input
-                            type="month"
-                            v-model="selectedMonthYear"
-                            @change="applyFilter"
-                            class="bg-white/95 text-slate-900 border-0 rounded-xl text-sm font-semibold px-3.5 py-2 focus:ring-2 focus:ring-blue-400 shadow-sm"
-                        >
+                    <input
+                        type="month"
+                        v-model="selectedMonthYear"
+                        @change="applyFilter"
+                        class="input w-auto"
+                    >
 
-                        <button
-                            type="button"
-                            @click="stepMonth(1)"
-                            class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition"
-                            title="Next Month"
-                        >
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-                        </button>
+                    <button
+                        type="button"
+                        @click="stepMonth(1)"
+                        class="btn btn-secondary btn-icon h-9 w-9"
+                        title="Next Month"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path></svg>
+                    </button>
 
-                        <button
-                            type="button"
-                            @click="applyFilter"
-                            class="px-4 py-2 bg-blue-500 hover:bg-blue-400 text-white text-xs font-extrabold rounded-xl shadow transition flex items-center gap-1.5"
-                        >
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
-                            Filter
-                        </button>
-                    </div>
+                    <button
+                        type="button"
+                        @click="applyFilter"
+                        class="btn btn-primary"
+                    >
+                        Filter
+                    </button>
                 </div>
             </div>
 
-            <!-- 5 KPI Summary Cards -->
-            <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
-                <!-- Attendance Rate -->
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition">
-                    <div class="flex items-center justify-between mb-3">
-                        <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Attendance</span>
-                        <div class="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
-                        </div>
-                    </div>
-                    <h4 class="text-3xl font-black text-indigo-600">{{ attendanceRate }}%</h4>
-                    <div class="w-full h-1.5 bg-gray-100 rounded-full mt-3 overflow-hidden">
-                        <div class="h-full bg-indigo-600 rounded-full transition-all duration-500" :style="{ width: `${Math.min(100, attendanceRate)}%` }"></div>
+            <!-- Summary -->
+            <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+                <div class="stat">
+                    <div class="stat-label">Attendance</div>
+                    <div class="stat-value">{{ attendanceRate }}%</div>
+                    <div class="w-full h-1 bg-gray-100 rounded-full mt-2 overflow-hidden">
+                        <div class="h-full bg-brand-600 rounded-full transition-all duration-500" :style="{ width: `${Math.min(100, attendanceRate)}%` }"></div>
                     </div>
                 </div>
 
-                <!-- Present -->
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition">
-                    <div class="flex items-center justify-between mb-3">
-                        <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Present</span>
-                        <div class="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                        </div>
-                    </div>
-                    <h4 class="text-3xl font-black text-emerald-600">{{ summary.present || 0 }}</h4>
-                    <p class="text-xs text-gray-400 mt-1">On-time check-ins</p>
+                <div class="stat">
+                    <div class="stat-label">Present</div>
+                    <div class="stat-value">{{ summary.present || 0 }}</div>
+                    <div class="stat-meta">On-time check-ins</div>
                 </div>
 
-                <!-- Late -->
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition">
-                    <div class="flex items-center justify-between mb-3">
-                        <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Late</span>
-                        <div class="p-2 bg-amber-50 text-amber-600 rounded-xl">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                        </div>
-                    </div>
-                    <h4 class="text-3xl font-black text-amber-500">{{ summary.late || 0 }}</h4>
-                    <p class="text-xs text-gray-400 mt-1">{{ unapprovedLateCount ? `${unapprovedLateCount} awaiting approval` : 'No pending lates' }}</p>
+                <div class="stat">
+                    <div class="stat-label">Late</div>
+                    <div class="stat-value text-amber-600">{{ summary.late || 0 }}</div>
+                    <div class="stat-meta">{{ unapprovedLateCount ? `${unapprovedLateCount} awaiting approval` : 'No pending lates' }}</div>
                 </div>
 
-                <!-- Absent -->
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition">
-                    <div class="flex items-center justify-between mb-3">
-                        <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Absent</span>
-                        <div class="p-2 bg-rose-50 text-rose-600 rounded-xl">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                        </div>
-                    </div>
-                    <h4 class="text-3xl font-black text-rose-600">{{ summary.absent || 0 }}</h4>
-                    <p class="text-xs text-gray-400 mt-1">Out of {{ summary.total_days || 0 }} days</p>
+                <div class="stat">
+                    <div class="stat-label">Absent</div>
+                    <div class="stat-value text-red-600">{{ summary.absent || 0 }}</div>
+                    <div class="stat-meta">Out of {{ summary.total_days || 0 }} days</div>
                 </div>
 
-                <!-- On Leave -->
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition col-span-2 md:col-span-1">
-                    <div class="flex items-center justify-between mb-3">
-                        <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">On Leave</span>
-                        <div class="p-2 bg-sky-50 text-sky-600 rounded-xl">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                        </div>
-                    </div>
-                    <h4 class="text-3xl font-black text-sky-600">{{ summary.leave || 0 }}</h4>
-                    <p class="text-xs text-gray-400 mt-1">Approved leave days</p>
+                <div class="stat col-span-2 md:col-span-1">
+                    <div class="stat-label">On leave</div>
+                    <div class="stat-value">{{ summary.leave || 0 }}</div>
+                    <div class="stat-meta">Approved leave days</div>
                 </div>
             </div>
 
-            <!-- Detailed Attendance Table Card -->
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                <!-- Table Header + Status Filter Tabs -->
-                <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/70 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                    <h3 class="font-bold text-gray-800 flex items-center gap-2.5">
-                        <span class="p-2 bg-blue-100 text-blue-600 rounded-xl">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                        </span>
-                        <span>
-                            Detailed Log:
-                            <span class="text-blue-600">{{ summary.month_name }}</span>
-                        </span>
+            <!-- Detailed log -->
+            <div class="card">
+                <div class="card-header flex-col md:flex-row items-start md:items-center">
+                    <h3 class="section-title">
+                        Detailed log<span v-if="summary.month_name" class="font-normal text-gray-500"> · {{ summary.month_name }}</span>
                     </h3>
 
-                    <!-- Status Filter Pills -->
-                    <div class="flex flex-wrap items-center gap-1.5">
+                    <div class="segmented flex-wrap">
                         <button
                             v-for="tab in statusTabs"
                             :key="tab.value"
                             type="button"
                             @click="activeStatusFilter = tab.value"
-                            :class="activeStatusFilter === tab.value
-                                ? 'bg-slate-900 text-white shadow-sm'
-                                : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'"
-                            class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
+                            :class="{ 'is-active': activeStatusFilter === tab.value }"
                         >
-                            <span>{{ tab.label }}</span>
-                            <span
-                                :class="activeStatusFilter === tab.value ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'"
-                                class="px-1.5 py-0.5 rounded-md text-[10px]"
-                            >
-                                {{ tab.count }}
-                            </span>
+                            {{ tab.label }}<span class="ml-1 text-gray-400 tabular-nums">{{ tab.count }}</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- Table Body -->
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead class="bg-white border-b border-gray-100 text-gray-500 text-xs uppercase tracking-wider">
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
                             <tr>
-                                <th class="px-6 py-4 font-semibold">Date</th>
-                                <th class="px-6 py-4 font-semibold">Check In</th>
-                                <th class="px-6 py-4 font-semibold">Check Out</th>
-                                <th class="px-6 py-4 font-semibold">Duration</th>
-                                <th class="px-6 py-4 font-semibold text-center">Status</th>
-                                <th class="px-6 py-4 font-semibold">Late Reason / Note</th>
+                                <th>Date</th>
+                                <th>Check in</th>
+                                <th>Check out</th>
+                                <th>Duration</th>
+                                <th>Status</th>
+                                <th>Late reason / note</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-100 text-sm">
+                        <tbody>
                             <tr
                                 v-for="att in filteredAttendances"
                                 :key="att.date"
-                                :class="isToday(att.date) ? 'bg-blue-50/40' : 'hover:bg-slate-50/80'"
-                                class="transition-colors"
+                                :class="isToday(att.date) ? 'bg-brand-50/50' : ''"
                             >
                                 <!-- Date -->
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    <div class="flex items-center gap-2.5">
+                                <td class="whitespace-nowrap">
+                                    <div class="flex items-center gap-3">
                                         <div
-                                            class="w-10 h-10 rounded-xl flex flex-col items-center justify-center font-bold border shrink-0"
+                                            class="w-9 h-9 rounded-md flex flex-col items-center justify-center border shrink-0"
                                             :class="isToday(att.date)
-                                                ? 'bg-blue-600 text-white border-blue-600'
-                                                : 'bg-slate-50 text-slate-700 border-slate-200'"
+                                                ? 'border-brand-600 text-brand-700 bg-white'
+                                                : 'border-gray-200 text-gray-600 bg-white'"
                                         >
-                                            <span class="text-[10px] uppercase leading-none opacity-75">{{ formatWeekday(att.date) }}</span>
-                                            <span class="text-sm leading-tight mt-0.5">{{ formatDayNumber(att.date) }}</span>
+                                            <span class="text-[10px] leading-none text-gray-500">{{ formatWeekday(att.date) }}</span>
+                                            <span class="text-sm font-medium leading-tight tabular-nums">{{ formatDayNumber(att.date) }}</span>
                                         </div>
                                         <div>
-                                            <div class="font-bold text-gray-900 flex items-center gap-1.5">
+                                            <div class="cell-primary flex items-center gap-1.5">
                                                 <span>{{ formatShortDate(att.date) }}</span>
-                                                <span v-if="isToday(att.date)" class="px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-extrabold rounded-full uppercase">Today</span>
+                                                <span v-if="isToday(att.date)" class="badge badge-brand">Today</span>
                                             </div>
-                                            <div class="text-xs text-gray-400 font-mono">{{ att.date }}</div>
+                                            <div class="cell-secondary tabular-nums">{{ att.date }}</div>
                                         </div>
                                     </div>
                                 </td>
 
-                                <!-- Check In -->
-                                <td class="px-6 py-4 whitespace-nowrap">
+                                <!-- Check in -->
+                                <td class="whitespace-nowrap">
                                     <div v-if="att.check_in">
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-mono text-xs font-bold border border-emerald-100">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                            {{ formatTime12h(att.check_in) }}
-                                        </span>
-                                        <span v-if="att.late_minutes > 0" class="block mt-1 text-[10px] font-bold text-amber-700">
+                                        <div class="text-gray-900 tabular-nums">{{ formatTime12h(att.check_in) }}</div>
+                                        <span v-if="att.late_minutes > 0" class="badge badge-yellow mt-1">
                                             +{{ formatMinutesShort(att.late_minutes) }} late
                                         </span>
                                     </div>
-                                    <span v-else class="text-gray-300 font-mono text-xs">--:--</span>
+                                    <span v-else class="text-gray-300 tabular-nums">--:--</span>
                                 </td>
 
-                                <!-- Check Out -->
-                                <td class="px-6 py-4 whitespace-nowrap">
+                                <!-- Check out -->
+                                <td class="whitespace-nowrap">
                                     <div v-if="att.check_out">
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-mono text-xs font-bold border border-slate-200">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
-                                            {{ formatTime12h(att.check_out) }}
+                                        <div class="text-gray-900 tabular-nums">{{ formatTime12h(att.check_out) }}</div>
+                                        <span v-if="att.out_status === 'early_out' && att.early_out_minutes > 0" class="badge badge-red mt-1">
+                                            Early out (-{{ formatMinutesShort(att.early_out_minutes) }})
                                         </span>
-                                        <span v-if="att.out_status === 'early_out' && att.early_out_minutes > 0" class="block mt-1 text-[10px] font-bold text-rose-600">
-                                            Early Out (-{{ formatMinutesShort(att.early_out_minutes) }})
-                                        </span>
-                                        <span v-else-if="att.out_status === 'overtime' && att.overtime_minutes > 0" class="block mt-1 text-[10px] font-bold text-indigo-600">
+                                        <span v-else-if="att.out_status === 'overtime' && att.overtime_minutes > 0" class="badge badge-brand mt-1">
                                             Overtime (+{{ formatMinutesShort(att.overtime_minutes) }})
                                         </span>
                                     </div>
-                                    <span v-else-if="att.check_in && isToday(att.date)" class="text-xs font-semibold text-blue-600">Active shift</span>
-                                    <span v-else class="text-gray-300 font-mono text-xs">--:--</span>
+                                    <span v-else-if="att.check_in && isToday(att.date)" class="text-xs text-brand-700">Active shift</span>
+                                    <span v-else class="text-gray-300 tabular-nums">--:--</span>
                                 </td>
 
-                                <!-- Working Hours -->
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    <span v-if="att.working_minutes" class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">
-                                        {{ formatDuration(att.working_minutes) }}
-                                    </span>
-                                    <span v-else class="text-gray-300 text-xs">--</span>
+                                <!-- Working hours -->
+                                <td class="whitespace-nowrap tabular-nums">
+                                    <span v-if="att.working_minutes" class="text-gray-900">{{ formatDuration(att.working_minutes) }}</span>
+                                    <span v-else class="text-gray-300">--</span>
                                 </td>
 
                                 <!-- Status -->
-                                <td class="px-6 py-4 text-center whitespace-nowrap">
-                                    <span v-if="att.status === 'present'" class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs font-bold rounded-full">
-                                        Present
-                                    </span>
-                                    <span v-else-if="att.status === 'late'" class="px-3 py-1 bg-amber-100 text-amber-700 text-xs font-bold rounded-full">
-                                        Late
-                                    </span>
-                                    <span v-else-if="att.status === 'absent'" class="px-3 py-1 bg-rose-100 text-rose-700 text-xs font-bold rounded-full">
-                                        Absent
-                                    </span>
-                                    <span v-else-if="att.status === 'leave'" class="px-3 py-1 bg-sky-100 text-sky-700 text-xs font-bold rounded-full">
-                                        {{ att.leave_type || 'Leave' }}
-                                    </span>
-                                    <span v-else class="px-3 py-1 bg-gray-100 text-gray-600 text-xs font-bold rounded-full capitalize">
-                                        {{ att.status }}
-                                    </span>
+                                <td class="whitespace-nowrap">
+                                    <span v-if="att.status === 'present'" class="badge badge-green">Present</span>
+                                    <span v-else-if="att.status === 'late'" class="badge badge-yellow">Late</span>
+                                    <span v-else-if="att.status === 'absent'" class="badge badge-red">Absent</span>
+                                    <span v-else-if="att.status === 'leave'" class="badge badge-sky">{{ att.leave_type || 'Leave' }}</span>
+                                    <span v-else class="badge badge-gray capitalize">{{ att.status }}</span>
                                 </td>
 
-                                <!-- Late Reason / Note -->
-                                <td class="px-6 py-4">
+                                <!-- Late reason / note -->
+                                <td>
                                     <div v-if="att.late_reason" class="flex flex-wrap items-center gap-2">
-                                        <span class="text-gray-800 text-xs font-medium italic bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-100">
-                                            "{{ att.late_reason }}"
-                                        </span>
-                                        <span v-if="att.is_late_approved" class="text-[11px] bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full font-bold">
-                                            Approved
-                                        </span>
-                                        <span v-else class="text-[11px] bg-amber-100 text-amber-700 px-2.5 py-0.5 rounded-full font-bold">
-                                            Pending Approval
-                                        </span>
+                                        <span class="text-gray-700 text-sm">"{{ att.late_reason }}"</span>
+                                        <span v-if="att.is_late_approved" class="badge badge-green">Approved</span>
+                                        <span v-else class="badge badge-yellow">Pending approval</span>
                                     </div>
 
                                     <button
                                         v-else-if="att.status === 'late' && att.id"
                                         @click="openReasonModal(att)"
-                                        class="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl shadow-sm transition inline-flex items-center gap-1.5"
+                                        class="btn btn-secondary btn-sm"
                                     >
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                                        Add Reason
+                                        Add reason
                                     </button>
 
-                                    <span v-else class="text-gray-300 text-xs">--</span>
+                                    <span v-else class="text-gray-300">--</span>
                                 </td>
                             </tr>
 
                             <tr v-if="filteredAttendances.length === 0">
-                                <td colspan="6" class="p-12 text-center text-gray-500 text-sm">
-                                    <div class="flex flex-col items-center justify-center">
-                                        <div class="w-14 h-14 rounded-2xl bg-gray-100 text-gray-400 flex items-center justify-center mb-3">
-                                            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                                        </div>
-                                        <p class="font-bold text-gray-700">No records found</p>
-                                        <p class="text-xs text-gray-400 mt-1">
-                                            No {{ activeStatusFilter === 'all' ? '' : activeStatusFilter + ' ' }}attendance entries for {{ summary.month_name }}.
-                                        </p>
-                                    </div>
+                                <td colspan="6" class="empty">
+                                    No {{ activeStatusFilter === 'all' ? '' : activeStatusFilter + ' ' }}attendance entries for {{ summary.month_name }}.
                                 </td>
                             </tr>
                         </tbody>
@@ -343,54 +245,47 @@
 
         </div>
 
-        <!-- Reason Submit Modal -->
-        <div v-if="showModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="showModal = false">
-            <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-md overflow-hidden">
-                <div class="px-6 py-4 bg-amber-50 border-b border-amber-100 flex items-center justify-between">
-                    <div class="flex items-center gap-2.5 text-amber-700">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                        <div>
-                            <h3 class="text-base font-extrabold text-gray-900">Provide Late Reason</h3>
-                            <p class="text-xs text-amber-700 font-medium">{{ formatShortDate(selectedAttendance?.date) }}</p>
-                        </div>
+        <!-- Late reason modal -->
+        <div v-if="showModal" class="fixed inset-0 bg-gray-900/40 flex items-center justify-center z-50 p-4" @click.self="showModal = false">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-lg">
+                <div class="px-5 py-4 border-b border-gray-200 flex items-start justify-between gap-4">
+                    <div>
+                        <h3 class="text-base font-semibold text-gray-900">Provide late reason</h3>
+                        <p class="text-sm text-gray-500">{{ formatShortDate(selectedAttendance?.date) }}</p>
                     </div>
-                    <button @click="showModal = false" class="text-gray-400 hover:text-gray-700 p-1">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    <button @click="showModal = false" class="btn btn-ghost btn-icon -mr-2" title="Close">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
                 </div>
 
-                <div class="p-6 space-y-4">
-                    <p class="text-xs text-gray-600">
-                        Explain why you arrived late so management can review and waive any penalty.
-                    </p>
+                <div class="px-5 py-4">
+                    <label class="label">Reason</label>
+                    <textarea
+                        v-model="form.late_reason"
+                        rows="4"
+                        class="textarea"
+                        placeholder="E.g., Heavy traffic congestion, medical emergency..."
+                    ></textarea>
+                    <p v-if="form.errors.late_reason" class="field-error">{{ form.errors.late_reason }}</p>
+                    <p class="hint">Management will review this and may waive any penalty.</p>
+                </div>
 
-                    <div>
-                        <textarea
-                            v-model="form.late_reason"
-                            rows="4"
-                            class="w-full border-gray-300 rounded-xl text-sm focus:ring-blue-500 focus:border-blue-500 shadow-sm"
-                            placeholder="E.g., Heavy traffic congestion, medical emergency..."
-                        ></textarea>
-                        <p v-if="form.errors.late_reason" class="text-red-500 text-xs mt-1">{{ form.errors.late_reason }}</p>
-                    </div>
-
-                    <div class="flex justify-end gap-2.5 pt-2">
-                        <button
-                            type="button"
-                            @click="showModal = false"
-                            class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-bold rounded-xl transition"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="button"
-                            @click="submitReason"
-                            :disabled="form.processing"
-                            class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-sm transition disabled:opacity-50"
-                        >
-                            {{ form.processing ? 'Submitting...' : 'Submit Reason' }}
-                        </button>
-                    </div>
+                <div class="flex justify-end gap-2 px-5 py-3 border-t border-gray-200 bg-gray-50/60 rounded-b-lg">
+                    <button
+                        type="button"
+                        @click="showModal = false"
+                        class="btn btn-secondary"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        @click="submitReason"
+                        :disabled="form.processing"
+                        class="btn btn-primary"
+                    >
+                        {{ form.processing ? 'Submitting...' : 'Submit reason' }}
+                    </button>
                 </div>
             </div>
         </div>

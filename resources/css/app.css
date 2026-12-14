@@ -1,3 +1,132 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* -------------------------------------------------------------------------
+   Base
+   ------------------------------------------------------------------------- */
+@layer base {
+    html {
+        font-feature-settings: 'cv11', 'ss01';
+        -webkit-font-smoothing: antialiased;
+    }
+    body {
+        @apply bg-gray-50 text-gray-900;
+    }
+    /* Numbers line up in tables, stats and time columns */
+    table, .tabular {
+        font-variant-numeric: tabular-nums;
+    }
+    ::selection {
+        @apply bg-brand-100 text-brand-900;
+    }
+}
+
+/* -------------------------------------------------------------------------
+   Components — use these instead of long utility chains
+   ------------------------------------------------------------------------- */
+@layer components {
+    /* Page header (inside the layout's #header slot or at the top of a page) */
+    .page-title { @apply text-lg font-semibold text-gray-900 tracking-tight; }
+    .page-subtitle { @apply text-sm text-gray-500; }
+    .section-title { @apply text-sm font-semibold text-gray-900; }
+    .muted { @apply text-gray-500; }
+
+    /* Surfaces */
+    .card { @apply bg-white border border-gray-200 rounded-lg; }
+    .card-header { @apply flex items-center justify-between gap-4 px-5 py-3.5 border-b border-gray-200; }
+    .card-body { @apply p-5; }
+    .card-footer { @apply flex items-center justify-end gap-2 px-5 py-3 border-t border-gray-200 bg-gray-50/60 rounded-b-lg; }
+
+    /* Stat tile */
+    .stat { @apply bg-white border border-gray-200 rounded-lg px-4 py-3.5; }
+    .stat-label { @apply text-[13px] text-gray-500; }
+    .stat-value { @apply mt-1 text-2xl font-semibold text-gray-900 tabular-nums; }
+    .stat-meta { @apply mt-0.5 text-xs text-gray-500; }
+
+    /* Buttons */
+    .btn {
+        @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-md text-sm font-medium
+               whitespace-nowrap transition-colors duration-100
+               focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1
+               disabled:opacity-50 disabled:pointer-events-none;
+    }
+    .btn-sm { @apply h-8 px-2.5 text-[13px]; }
+    .btn-xs { @apply h-7 px-2 text-xs; }
+    .btn-primary { @apply bg-brand-700 text-white hover:bg-brand-800 shadow-xs; }
+    .btn-secondary { @apply bg-white text-gray-800 border border-gray-300 hover:bg-gray-50 shadow-xs; }
+    .btn-ghost { @apply text-gray-700 hover:bg-gray-100; }
+    .btn-danger { @apply bg-red-600 text-white hover:bg-red-700 shadow-xs; }
+    .btn-danger-ghost { @apply text-red-600 hover:bg-red-50; }
+    .btn-icon { @apply h-8 w-8 px-0; }
+
+    /* Forms */
+    .label { @apply block text-sm font-medium text-gray-700 mb-1.5; }
+    .hint { @apply mt-1 text-xs text-gray-500; }
+    .input, .select, .textarea {
+        @apply block w-full rounded-md border-gray-300 bg-white text-sm text-gray-900 shadow-xs
+               placeholder:text-gray-400
+               focus:border-brand-600 focus:ring-1 focus:ring-brand-600
+               disabled:bg-gray-50 disabled:text-gray-500;
+    }
+    .input, .select { @apply h-9 py-0; }
+    .textarea { @apply py-2; }
+    .field-error { @apply mt-1 text-xs text-red-600; }
+
+    /* Tables:  <div class="table-wrap"><table class="data-table">…</table></div> */
+    .table-wrap { @apply overflow-x-auto; }
+    .data-table { @apply w-full text-sm text-left; }
+    .data-table thead th { @apply px-4 py-2.5 text-xs font-medium text-gray-500 bg-gray-50 border-b border-gray-200 whitespace-nowrap; }
+    .data-table tbody td { @apply px-4 py-3 text-gray-700 border-b border-gray-100 align-middle; }
+    .data-table tbody tr:last-child td { @apply border-b-0; }
+    .data-table tbody tr { @apply hover:bg-gray-50/70; }
+    .cell-primary { @apply font-medium text-gray-900; }
+    .cell-secondary { @apply text-xs text-gray-500; }
+
+    /* Badges */
+    .badge { @apply inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset whitespace-nowrap; }
+    .badge-gray { @apply bg-gray-50 text-gray-600 ring-gray-500/20; }
+    .badge-green { @apply bg-emerald-50 text-emerald-700 ring-emerald-600/20; }
+    .badge-yellow { @apply bg-amber-50 text-amber-800 ring-amber-600/25; }
+    .badge-red { @apply bg-red-50 text-red-700 ring-red-600/15; }
+    .badge-brand { @apply bg-brand-50 text-brand-700 ring-brand-600/20; }
+    .badge-sky { @apply bg-sky-50 text-sky-700 ring-sky-600/20; }
+    .dot { @apply inline-block h-1.5 w-1.5 rounded-full bg-current; }
+
+    /* Avatar (initials or photo) */
+    .avatar { @apply inline-flex items-center justify-center h-8 w-8 rounded-full bg-gray-100 text-xs font-medium text-gray-600 overflow-hidden shrink-0; }
+
+    /* Segmented tabs */
+    .tabs { @apply flex items-center gap-1 border-b border-gray-200; }
+    .tab { @apply -mb-px px-3 py-2 text-sm font-medium text-gray-500 border-b-2 border-transparent hover:text-gray-800; }
+    .tab-active { @apply text-gray-900 border-brand-700; }
+    .segmented { @apply inline-flex items-center rounded-md bg-gray-100 p-0.5; }
+    .segmented > * { @apply px-3 h-8 inline-flex items-center rounded text-sm text-gray-600 hover:text-gray-900; }
+    .segmented > .is-active { @apply bg-white text-gray-900 shadow-xs; }
+
+    /* Empty state */
+    .empty { @apply px-6 py-12 text-center text-sm text-gray-500; }
+
+    /* Inline notice */
+    .notice { @apply rounded-md border px-3.5 py-2.5 text-sm; }
+    .notice-info { @apply border-brand-200 bg-brand-50 text-brand-900; }
+    .notice-warn { @apply border-amber-200 bg-amber-50 text-amber-900; }
+    .notice-error { @apply border-red-200 bg-red-50 text-red-800; }
+}
+
+/* -------------------------------------------------------------------------
+   SweetAlert2 (loaded from CDN) — match the app instead of the default look
+   ------------------------------------------------------------------------- */
+.swal2-popup.hrm-swal {
+    @apply rounded-lg p-6 font-sans text-left;
+    width: 26rem;
+}
+.hrm-swal .swal2-title { @apply text-base font-semibold text-gray-900 p-0 text-left; }
+.hrm-swal .swal2-html-container { @apply text-sm text-gray-600 m-0 mt-2 text-left; }
+.hrm-swal .swal2-icon { @apply m-0 mb-4 scale-75 origin-left; }
+.hrm-swal-actions { @apply w-full justify-end gap-2 m-0 mt-6 p-0; }
+.swal2-popup.hrm-toast {
+    @apply rounded-md border border-gray-200 shadow-lg font-sans;
+    padding: 0.625rem 0.875rem !important;
+}
+.hrm-toast .swal2-title { @apply text-sm font-medium text-gray-800 !important; }

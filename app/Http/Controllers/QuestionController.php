@@ -24,7 +24,7 @@ class QuestionController extends Controller
             ? array_map(fn ($opt) => \App\Support\HtmlSanitizer::clean((string) $opt), $request->options)
             : null;
 
-        // 🟢 Base Controller থেকে ডাইনামিক কোম্পানি আইডি নেওয়া হলো
+        // Base Controller থেকে ডাইনামিক কোম্পানি আইডি নেওয়া হলো
         $companyId = $this->getActiveCompanyId();
 
         Question::create([
@@ -41,10 +41,10 @@ class QuestionController extends Controller
 
     public function destroy(Question $question)
     {
-        // 🟢 ডাইনামিক কোম্পানি আইডি
+        // ডাইনামিক কোম্পানি আইডি
         $companyId = $this->getActiveCompanyId();
 
-        // 🟢 সিকিউরিটি চেক: অন্য কোম্পানির অ্যাডমিন যেন ডিলিট করতে না পারে
+        // সিকিউরিটি চেক: অন্য কোম্পানির অ্যাডমিন যেন ডিলিট করতে না পারে
         if ($question->company_id !== $companyId) {
             abort(403, 'Unauthorized action.');
         }

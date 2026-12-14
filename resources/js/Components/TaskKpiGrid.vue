@@ -13,18 +13,18 @@ const style = {
 
 <template>
     <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
-        <div v-for="k in kpis" :key="k.key" class="rounded-2xl border p-4" :class="style[k.status].card">
+        <div v-for="k in kpis" :key="k.key" class="stat">
             <div class="flex items-start justify-between gap-2">
-                <span class="text-xs font-bold text-gray-600">{{ k.label }}</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap" :class="style[k.status].badge">{{ style[k.status].label }}</span>
+                <span class="stat-label">{{ k.label }}</span>
+                <span class="badge" :class="{ met: 'badge-green', near: 'badge-yellow', missed: 'badge-red', none: 'badge-gray' }[k.status]">{{ style[k.status].label }}</span>
             </div>
-            <div class="text-2xl font-black text-gray-900 mt-1">
-                {{ k.value === null ? '--' : k.value }}<span v-if="k.value !== null" class="text-sm font-bold text-gray-500">{{ k.unit }}</span>
+            <div class="stat-value">
+                {{ k.value === null ? '--' : k.value }}<span v-if="k.value !== null" class="text-sm font-normal text-gray-500">{{ k.unit }}</span>
             </div>
-            <div class="text-[11px] text-gray-400 mt-0.5">
+            <div class="stat-meta">
                 Target {{ k.higher_is_better ? '≥' : '≤' }} {{ k.target }}{{ k.unit }}
             </div>
-            <p class="text-[11px] text-gray-500 mt-1.5 leading-snug">{{ k.detail }}</p>
+            <p class="mt-1.5 text-xs text-gray-500 leading-snug">{{ k.detail }}</p>
         </div>
     </div>
 </template>

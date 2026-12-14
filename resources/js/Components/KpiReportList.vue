@@ -9,26 +9,26 @@ defineEmits(['edit', 'delete']);
 </script>
 
 <template>
-    <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-            <thead class="text-[11px] uppercase tracking-wider text-gray-400 bg-gray-50">
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
                 <tr>
-                    <th class="px-4 py-2 text-left">Date</th>
-                    <th v-for="f in fields" :key="f.key" class="px-3 py-2 text-right whitespace-nowrap">{{ f.label }}</th>
-                    <th v-if="deletable" class="px-4 py-2"></th>
+                    <th>Date</th>
+                    <th v-for="f in fields" :key="f.key" class="text-right">{{ f.label }}</th>
+                    <th v-if="deletable"></th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-gray-50">
-                <tr v-if="!reports.length"><td :colspan="fields.length + 2" class="px-4 py-8 text-center text-gray-400">No reports for this month.</td></tr>
+            <tbody>
+                <tr v-if="!reports.length"><td :colspan="fields.length + 2" class="empty">No reports for this month.</td></tr>
                 <tr v-for="r in reports" :key="r.id">
-                    <td class="px-4 py-2.5 font-bold text-gray-700 whitespace-nowrap">{{ r.date }}</td>
-                    <td v-for="f in fields" :key="f.key" class="px-3 py-2.5 text-right text-gray-700">{{ Number(r.data?.[f.key] ?? 0).toLocaleString() }}</td>
-                    <td v-if="deletable" class="px-4 py-2.5 text-right whitespace-nowrap">
-                        <template v-if="!minDate || r.date >= minDate">
-                            <button type="button" @click="$emit('edit', r)" class="text-xs font-bold text-blue-600 hover:underline mr-3">Edit</button>
-                            <button type="button" @click="$emit('delete', r)" class="text-xs font-bold text-rose-600 hover:underline">Delete</button>
-                        </template>
-                        <span v-else class="text-[11px] text-gray-400">Locked</span>
+                    <td class="cell-primary whitespace-nowrap tabular-nums">{{ r.date }}</td>
+                    <td v-for="f in fields" :key="f.key" class="text-right tabular-nums">{{ Number(r.data?.[f.key] ?? 0).toLocaleString() }}</td>
+                    <td v-if="deletable" class="text-right whitespace-nowrap">
+                        <div v-if="!minDate || r.date >= minDate" class="inline-flex gap-1">
+                            <button type="button" @click="$emit('edit', r)" class="btn btn-ghost btn-xs">Edit</button>
+                            <button type="button" @click="$emit('delete', r)" class="btn btn-danger-ghost btn-xs">Delete</button>
+                        </div>
+                        <span v-else class="text-xs text-gray-400">Locked</span>
                     </td>
                 </tr>
             </tbody>

@@ -56,7 +56,7 @@ class CandidateFunnelController extends Controller
 
     public function showRegister(Request $request, $company_name, ?string $ref = null)
     {
-        // 🟢 Updated: শুধু ড্যাশ (-) কে স্পেসে রূপান্তর করে খুঁজবে, কিন্তু অরিজিনাল নামটাই সেশনে রাখবে
+        // Updated: শুধু ড্যাশ (-) কে স্পেসে রূপান্তর করে খুঁজবে, কিন্তু অরিজিনাল নামটাই সেশনে রাখবে
         $searchName = str_replace('-', ' ', $company_name);
 
         $company = \App\Models\Company::whereRaw('LOWER(name) = ?', [strtolower($searchName)])
@@ -68,7 +68,7 @@ class CandidateFunnelController extends Controller
         $refSlug = $ref ?: $request->query('ref');
         $referralLink = $this->resolveReferralLink($company_id, $refSlug);
 
-        // 🟢 সেশনে অরিজিনাল $company_name ও referral link সেভ থাকবে
+        // সেশনে অরিজিনাল $company_name ও referral link সেভ থাকবে
         session(['company_slug' => $company_name]);
         session(['company_id' => $company_id]);
         if ($referralLink) {
@@ -112,7 +112,7 @@ class CandidateFunnelController extends Controller
             'ref' => 'nullable|string|max:120',
         ]);
 
-        // 🟢 Updated: ড্যাশ (-) কে স্পেসে রূপান্তর করে খুঁজবে
+        // Updated: ড্যাশ (-) কে স্পেসে রূপান্তর করে খুঁজবে
         $searchName = str_replace('-', ' ', $company_name);
 
         $company = \App\Models\Company::whereRaw('LOWER(name) = ?', [strtolower($searchName)])

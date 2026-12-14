@@ -45,6 +45,10 @@ public function share(Request $request): array
 
     return [
         ...parent::share($request),
+        // Name of the company a candidate is applying to (set by the public apply funnel)
+        'funnel_company_name' => fn () => session('company_id')
+            ? \App\Models\Company::whereKey(session('company_id'))->value('name')
+            : null,
         'system_settings' => [
             'app_name' => $appName,
             'app_logo_url' => $appLogoPath ? '/storage/' . ltrim($appLogoPath, '/') : null,
@@ -59,7 +63,7 @@ public function share(Request $request): array
                 'designation' => $request->user()->designation,
                 'department' => $request->user()->department,
                 'emp_id' => $request->user()->emp_id,
-                // 🟢 এই লাইনটি যুক্ত করতে হবে
+                // এই লাইনটি যুক্ত করতে হবে
                 'shift_type' => $request->user()->shift_type,
                 'shift_id' => $request->user()->shift_id,
                 'shift' => \Illuminate\Support\Facades\Schema::hasTable('shifts')

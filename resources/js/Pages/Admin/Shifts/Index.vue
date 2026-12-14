@@ -1,166 +1,88 @@
 <template>
     <AdminLayout>
-        <template #header>
-            <div class="flex items-center justify-between gap-3 w-full">
-                <span>Shift Management</span>
-                <button
-                    type="button"
-                    @click="openCreateModal"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl shadow-sm transition"
-                >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                    </svg>
-                    Add New Shift
+        <template #header>Shifts</template>
+
+        <div class="space-y-5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <p class="page-subtitle max-w-2xl">
+                    Assign a shift to each employee in Employees → Create / Edit. Attendance uses in time + grace period for Present/Late,
+                    and out time for Early out / Overtime.
+                </p>
+                <button type="button" @click="openCreateModal" class="btn btn-primary">
+                    Add shift
                 </button>
             </div>
-        </template>
 
-        <div class="space-y-6">
-            <!-- Summary Cards -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Shifts</p>
-                        <h3 class="text-2xl font-black text-slate-900 mt-1">{{ shifts.length }}</h3>
-                    </div>
-                    <div class="p-3 rounded-xl bg-indigo-50 text-indigo-600">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                        </svg>
-                    </div>
+            <!-- Summary -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div class="stat">
+                    <div class="stat-label">Total shifts</div>
+                    <div class="stat-value">{{ shifts.length }}</div>
                 </div>
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Active Shifts</p>
-                        <h3 class="text-2xl font-black text-emerald-600 mt-1">{{ activeShiftsCount }}</h3>
-                    </div>
-                    <div class="p-3 rounded-xl bg-emerald-50 text-emerald-600">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                        </svg>
-                    </div>
+                <div class="stat">
+                    <div class="stat-label">Active shifts</div>
+                    <div class="stat-value">{{ activeShiftsCount }}</div>
                 </div>
-                <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Assigned Employees</p>
-                        <h3 class="text-2xl font-black text-blue-600 mt-1">{{ totalAssignedEmployees }}</h3>
-                    </div>
-                    <div class="p-3 rounded-xl bg-blue-50 text-blue-600">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                        </svg>
-                    </div>
+                <div class="stat">
+                    <div class="stat-label">Assigned employees</div>
+                    <div class="stat-value">{{ totalAssignedEmployees }}</div>
                 </div>
             </div>
 
-            <!-- Info Banner -->
-            <div class="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="flex items-start gap-3">
-                    <div class="p-2 rounded-xl bg-indigo-100 text-indigo-700 shrink-0">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                        </svg>
-                    </div>
-                    <div class="text-xs sm:text-sm text-indigo-900">
-                        <p class="font-bold">How Company Shifts Work</p>
-                        <p class="text-indigo-700/90 mt-0.5">
-                            Assign a shift to each employee in <strong>Employees → Create / Edit</strong>. Attendance automatically checks <strong>In Time + Grace Period</strong> for Present/Late, and compares <strong>Out Time</strong> for Early Out / Overtime badges.
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Shifts Table -->
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead class="bg-gray-50 border-b border-gray-100 text-gray-500 text-xs uppercase tracking-wider">
+            <!-- Shifts table -->
+            <div class="card">
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
                             <tr>
-                                <th class="p-4 font-bold">Shift Name</th>
-                                <th class="p-4 font-bold">In Time</th>
-                                <th class="p-4 font-bold">Out Time</th>
-                                <th class="p-4 font-bold">Duration</th>
-                                <th class="p-4 font-bold">Grace Period</th>
-                                <th class="p-4 font-bold text-center">Employees</th>
-                                <th class="p-4 font-bold text-center">Status</th>
-                                <th class="p-4 font-bold text-right">Actions</th>
+                                <th>Shift</th>
+                                <th>In time</th>
+                                <th>Out time</th>
+                                <th>Duration</th>
+                                <th>Grace period</th>
+                                <th>Employees</th>
+                                <th>Status</th>
+                                <th class="text-right">Actions</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-100">
-                            <tr v-for="shift in shifts" :key="shift.id" class="hover:bg-slate-50/70 transition">
-                                <td class="p-4">
+                        <tbody>
+                            <tr v-for="shift in shifts" :key="shift.id">
+                                <td>
                                     <div class="flex items-center gap-2">
-                                        <span class="font-bold text-gray-900 text-sm">{{ shift.name }}</span>
-                                        <span
-                                            v-if="isOvernight(shift.in_time, shift.out_time)"
-                                            class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-purple-100 text-purple-700"
-                                        >
-                                            Overnight
-                                        </span>
+                                        <span class="cell-primary">{{ shift.name }}</span>
+                                        <span v-if="isOvernight(shift.in_time, shift.out_time)" class="badge badge-sky">Overnight</span>
                                     </div>
-                                    <p v-if="shift.description" class="text-xs text-gray-500 mt-0.5">{{ shift.description }}</p>
+                                    <p v-if="shift.description" class="cell-secondary mt-0.5">{{ shift.description }}</p>
                                 </td>
-                                <td class="p-4 whitespace-nowrap">
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-mono text-xs font-bold border border-emerald-100">
-                                        {{ formatTime12h(shift.in_time) }}
-                                    </span>
+                                <td class="whitespace-nowrap tabular-nums">{{ formatTime12h(shift.in_time) }}</td>
+                                <td class="whitespace-nowrap tabular-nums">{{ formatTime12h(shift.out_time) }}</td>
+                                <td class="whitespace-nowrap tabular-nums">{{ computeDurationLabel(shift.in_time, shift.out_time) }}</td>
+                                <td class="whitespace-nowrap">
+                                    <div class="tabular-nums">{{ shift.grace_minutes }} min</div>
+                                    <div class="cell-secondary">Late after {{ formatGraceCutoff(shift.in_time, shift.grace_minutes) }}</div>
                                 </td>
-                                <td class="p-4 whitespace-nowrap">
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-mono text-xs font-bold border border-slate-200">
-                                        {{ formatTime12h(shift.out_time) }}
-                                    </span>
-                                </td>
-                                <td class="p-4 whitespace-nowrap">
-                                    <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">
-                                        {{ computeDurationLabel(shift.in_time, shift.out_time) }}
-                                    </span>
-                                </td>
-                                <td class="p-4 whitespace-nowrap">
-                                    <span class="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-100 px-2.5 py-1 rounded-lg">
-                                        {{ shift.grace_minutes }} min
-                                    </span>
-                                    <span class="block text-[11px] text-gray-400 mt-0.5">
-                                        Late after {{ formatGraceCutoff(shift.in_time, shift.grace_minutes) }}
-                                    </span>
-                                </td>
-                                <td class="p-4 text-center whitespace-nowrap">
-                                    <span class="inline-flex items-center justify-center min-w-[2rem] px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-extrabold">
-                                        {{ shift.employees_count || 0 }}
-                                    </span>
-                                </td>
-                                <td class="p-4 text-center whitespace-nowrap">
+                                <td class="whitespace-nowrap tabular-nums">{{ shift.employees_count || 0 }}</td>
+                                <td class="whitespace-nowrap">
                                     <button
                                         type="button"
                                         @click="toggleShift(shift)"
-                                        :class="shift.is_active
-                                            ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
-                                            : 'bg-gray-100 text-gray-500 hover:bg-gray-200'"
-                                        class="px-3 py-1 rounded-full text-xs font-bold transition"
+                                        :class="shift.is_active ? 'badge-green' : 'badge-gray'"
+                                        class="badge hover:opacity-80"
+                                        title="Click to toggle"
                                     >
                                         {{ shift.is_active ? 'Active' : 'Inactive' }}
                                     </button>
                                 </td>
-                                <td class="p-4 text-right whitespace-nowrap space-x-2">
-                                    <button
-                                        type="button"
-                                        @click="openEditModal(shift)"
-                                        class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-bold rounded-lg transition"
-                                    >
-                                        Edit
-                                    </button>
-                                    <button
-                                        type="button"
-                                        @click="deleteShift(shift)"
-                                        class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-lg transition"
-                                    >
-                                        Delete
-                                    </button>
+                                <td class="text-right whitespace-nowrap">
+                                    <div class="inline-flex items-center gap-1">
+                                        <button type="button" @click="openEditModal(shift)" class="btn btn-ghost btn-sm">Edit</button>
+                                        <button type="button" @click="deleteShift(shift)" class="btn btn-danger-ghost btn-sm">Delete</button>
+                                    </div>
                                 </td>
                             </tr>
                             <tr v-if="shifts.length === 0">
-                                <td colspan="8" class="p-10 text-center text-gray-500 text-sm">
-                                    No shifts created for this company yet. Click <strong>Add New Shift</strong> to get started.
+                                <td colspan="8" class="empty">
+                                    No shifts yet. Click Add shift to create one.
                                 </td>
                             </tr>
                         </tbody>
@@ -169,124 +91,115 @@
             </div>
         </div>
 
-        <!-- Create / Edit Shift Modal -->
+        <!-- Create / edit shift modal -->
         <div
             v-if="showModal"
-            class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 p-4"
             @click.self="closeModal"
         >
-            <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-lg overflow-hidden">
-                <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+            <div class="w-full max-w-lg overflow-hidden rounded-lg bg-white shadow-xl">
+                <div class="flex items-start justify-between gap-4 px-5 pt-5">
                     <div>
-                        <h3 class="text-base font-extrabold">
-                            {{ editingShift ? 'Edit Shift' : 'Create New Shift' }}
+                        <h3 class="text-base font-semibold text-gray-900">
+                            {{ editingShift ? 'Edit shift' : 'New shift' }}
                         </h3>
-                        <p class="text-xs text-slate-300 mt-0.5">Configure shift name, In/Out schedule, and late grace minutes.</p>
+                        <p class="mt-0.5 text-sm text-gray-500">Name, in/out schedule and late grace minutes.</p>
                     </div>
-                    <button type="button" @click="closeModal" class="text-slate-400 hover:text-white p-1">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    <button type="button" @click="closeModal" class="btn btn-ghost btn-icon -mr-2 -mt-1 text-gray-400" aria-label="Close">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
                         </svg>
                     </button>
                 </div>
 
-                <form @submit.prevent="submitShift" class="p-6 space-y-4">
-                    <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Shift Name *</label>
-                        <input
-                            v-model="form.name"
-                            type="text"
-                            required
-                            placeholder="e.g. Morning Shift, Evening Shift, Night Shift"
-                            class="w-full border-gray-300 rounded-xl text-sm focus:ring-indigo-500 focus:border-indigo-500 shadow-sm"
-                        />
-                        <p v-if="form.errors.name" class="text-xs text-rose-600 mt-1">{{ form.errors.name }}</p>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-4">
+                <form @submit.prevent="submitShift">
+                    <div class="space-y-4 px-5 py-4">
                         <div>
-                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">In Time *</label>
+                            <label class="label">Shift name <span class="text-red-500">*</span></label>
                             <input
-                                v-model="form.in_time"
-                                type="time"
+                                v-model="form.name"
+                                type="text"
                                 required
-                                class="w-full border-gray-300 rounded-xl text-sm font-mono focus:ring-indigo-500 focus:border-indigo-500 shadow-sm"
+                                placeholder="e.g. Morning, Evening, Night"
+                                class="input"
                             />
-                            <p class="text-[11px] text-emerald-700 font-semibold mt-1">
-                                {{ form.in_time ? formatTime12h(form.in_time) : '--' }}
-                            </p>
-                            <p v-if="form.errors.in_time" class="text-xs text-rose-600 mt-1">{{ form.errors.in_time }}</p>
+                            <p v-if="form.errors.name" class="field-error">{{ form.errors.name }}</p>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="label">In time <span class="text-red-500">*</span></label>
+                                <input
+                                    v-model="form.in_time"
+                                    type="time"
+                                    required
+                                    class="input tabular-nums"
+                                />
+                                <p class="hint tabular-nums">
+                                    {{ form.in_time ? formatTime12h(form.in_time) : '--' }}
+                                </p>
+                                <p v-if="form.errors.in_time" class="field-error">{{ form.errors.in_time }}</p>
+                            </div>
+
+                            <div>
+                                <label class="label">Out time <span class="text-red-500">*</span></label>
+                                <input
+                                    v-model="form.out_time"
+                                    type="time"
+                                    required
+                                    class="input tabular-nums"
+                                />
+                                <p class="hint tabular-nums">
+                                    {{ form.out_time ? formatTime12h(form.out_time) : '--' }}
+                                    <span v-if="form.in_time && form.out_time && isOvernight(form.in_time, form.out_time)" class="ml-1 text-sky-700">(next day)</span>
+                                </p>
+                                <p v-if="form.errors.out_time" class="field-error">{{ form.errors.out_time }}</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="label">Grace period (minutes) <span class="text-red-500">*</span></label>
+                                <input
+                                    v-model.number="form.grace_minutes"
+                                    type="number"
+                                    min="0"
+                                    max="180"
+                                    required
+                                    class="input tabular-nums"
+                                />
+                                <p class="hint">
+                                    Late after {{ formatGraceCutoff(form.in_time, form.grace_minutes) }}
+                                </p>
+                                <p v-if="form.errors.grace_minutes" class="field-error">{{ form.errors.grace_minutes }}</p>
+                            </div>
+
+                            <div>
+                                <label class="label">Status</label>
+                                <select v-model="form.is_active" class="select">
+                                    <option :value="true">Active</option>
+                                    <option :value="false">Inactive</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div>
-                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Out Time *</label>
+                            <label class="label">Description <span class="font-normal text-gray-400">(optional)</span></label>
                             <input
-                                v-model="form.out_time"
-                                type="time"
-                                required
-                                class="w-full border-gray-300 rounded-xl text-sm font-mono focus:ring-indigo-500 focus:border-indigo-500 shadow-sm"
+                                v-model="form.description"
+                                type="text"
+                                placeholder="Short note about this shift"
+                                class="input"
                             />
-                            <p class="text-[11px] text-slate-600 font-semibold mt-1">
-                                {{ form.out_time ? formatTime12h(form.out_time) : '--' }}
-                                <span v-if="form.in_time && form.out_time && isOvernight(form.in_time, form.out_time)" class="text-purple-600 ml-1">(Next Day)</span>
-                            </p>
-                            <p v-if="form.errors.out_time" class="text-xs text-rose-600 mt-1">{{ form.errors.out_time }}</p>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Grace Period (Minutes) *</label>
-                            <input
-                                v-model.number="form.grace_minutes"
-                                type="number"
-                                min="0"
-                                max="180"
-                                required
-                                class="w-full border-gray-300 rounded-xl text-sm font-mono focus:ring-indigo-500 focus:border-indigo-500 shadow-sm"
-                            />
-                            <p class="text-[11px] text-amber-700 mt-1">
-                                Late after {{ formatGraceCutoff(form.in_time, form.grace_minutes) }}
-                            </p>
-                            <p v-if="form.errors.grace_minutes" class="text-xs text-rose-600 mt-1">{{ form.errors.grace_minutes }}</p>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Status</label>
-                            <select
-                                v-model="form.is_active"
-                                class="w-full border-gray-300 rounded-xl text-sm focus:ring-indigo-500 focus:border-indigo-500 shadow-sm"
-                            >
-                                <option :value="true">Active</option>
-                                <option :value="false">Inactive</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Description (Optional)</label>
-                        <input
-                            v-model="form.description"
-                            type="text"
-                            placeholder="Short note about this shift"
-                            class="w-full border-gray-300 rounded-xl text-sm focus:ring-indigo-500 focus:border-indigo-500 shadow-sm"
-                        />
-                    </div>
-
-                    <div class="pt-3 border-t border-gray-100 flex justify-end gap-2.5">
-                        <button
-                            type="button"
-                            @click="closeModal"
-                            class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-bold rounded-xl transition"
-                        >
+                    <div class="flex justify-end gap-2 border-t border-gray-200 px-5 py-3">
+                        <button type="button" @click="closeModal" class="btn btn-secondary">
                             Cancel
                         </button>
-                        <button
-                            type="submit"
-                            :disabled="form.processing"
-                            class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl shadow-sm transition"
-                        >
-                            {{ editingShift ? 'Update Shift' : 'Create Shift' }}
+                        <button type="submit" :disabled="form.processing" class="btn btn-primary">
+                            {{ editingShift ? 'Update shift' : 'Create shift' }}
                         </button>
                     </div>
                 </form>
@@ -408,7 +321,7 @@ const deleteShift = async (shift) => {
             ? `${shift.employees_count} employee(s) currently use this shift. They will fall back to their default shift timing until reassigned.`
             : 'This shift will be permanently removed.',
         confirmButtonText: 'Yes, Delete',
-        confirmButtonColor: '#dc2626',
+        danger: true,
     });
     if (confirmed) {
         router.delete(route('shifts.destroy', shift.id), { preserveScroll: true });

@@ -58,7 +58,7 @@ class CandidateController extends Controller
             return redirect()->back()->with('error', $e->getMessage());
         }
 
-        // 🟢 4. Tipsoi API Sync (Jate machine-eo sathe sathe sync hoye jay)
+        // 4. Tipsoi API Sync (Jate machine-eo sathe sathe sync hoye jay)
         try {
             $baseUrl = config('services.tipsoi.base_url');
             $apiToken = config('services.tipsoi.api_token');

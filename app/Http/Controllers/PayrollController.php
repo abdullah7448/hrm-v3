@@ -13,10 +13,10 @@ class PayrollController extends Controller
 {
     public function generatePaySlip(Request $request, $employeeId)
     {
-        // 🟢 Base Controller থেকে ডাইনামিক কোম্পানি আইডি নেওয়া হলো
+        // Base Controller থেকে ডাইনামিক কোম্পানি আইডি নেওয়া হলো
         $companyId = $this->getActiveCompanyId();
         
-        // 🟢 সিকিউরিটি চেক: ওই কোম্পানির এমপ্লয়িকেই শুধু পে-স্লিপ দেওয়া যাবে
+        // সিকিউরিটি চেক: ওই কোম্পানির এমপ্লয়িকেই শুধু পে-স্লিপ দেওয়া যাবে
         $employee = User::where('company_id', $companyId)->findOrFail($employeeId);
 
         $filterMonth = $request->input('month', Carbon::now()->month);
@@ -43,7 +43,7 @@ class PayrollController extends Controller
         $daysInMonth = Carbon::createFromDate($filterYear, $filterMonth, 1)->daysInMonth;
         $perDaySalary = $basicSalary > 0 ? ($basicSalary / $daysInMonth) : 0;
 
-        // 🟢 ৩. মূল কারেকশন: মাসের আসল দিন (28/29/30/31) অনুযায়ী যত দিন এসেছে, তত দিনের বেসিক স্যালারি পাবে!
+        // ৩. মূল কারেকশন: মাসের আসল দিন (28/29/30/31) অনুযায়ী যত দিন এসেছে, তত দিনের বেসিক স্যালারি পাবে!
         $earnedBasicSalary = $totalWorkingDays >= $daysInMonth
             ? round($basicSalary, 2)
             : ($totalWorkingDays * $perDaySalary);

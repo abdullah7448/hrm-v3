@@ -1,76 +1,83 @@
 <template>
     <AdminLayout>
         <template #header>
-            <span>System Settings</span>
+            <span>System settings</span>
         </template>
 
-        <div class="max-w-2xl bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mt-4">
-            <form @submit.prevent="submit" class="p-8 space-y-6">
+        <form @submit.prevent="submit" class="card max-w-2xl">
+            <div class="card-header">
                 <div>
-                    <h3 class="text-lg font-bold text-gray-800">Sidebar Logo & Branding</h3>
-                    <p class="text-xs text-gray-500 mt-1">
-                        Upload a custom logo to replace the default <code class="bg-gray-100 px-1 rounded">BluHRM</code> text at the top of the sidebar menu.
-                    </p>
+                    <h2 class="section-title">Logo and branding</h2>
+                    <p class="mt-0.5 text-xs text-gray-500">Shown at the top of the sidebar in place of the default BluHRM name.</p>
                 </div>
+            </div>
 
-                <!-- Current / Preview Logo -->
-                <div class="bg-gray-900 rounded-xl p-6 flex items-center justify-between border border-gray-800">
-                    <div class="flex items-center gap-3 overflow-hidden">
-                        <img
-                            v-if="!form.remove_logo && (previewUrl || settings?.app_logo_url)"
-                            :src="previewUrl || settings.app_logo_url"
-                            alt="Logo Preview"
-                            class="h-12 w-auto max-w-[80px] rounded-lg object-contain shrink-0"
-                        />
-                        <span class="text-xl font-extrabold tracking-tight text-white truncate">
-                            {{ form.app_name || 'BluHRM' }}
-                        </span>
+            <div class="card-body space-y-5">
+                <!-- Current / preview logo -->
+                <div>
+                    <div class="label">Preview</div>
+                    <div class="flex items-center justify-between gap-3 rounded-md border border-gray-200 bg-gray-50 px-4 py-3">
+                        <div class="flex min-w-0 items-center gap-2.5">
+                            <img
+                                v-if="!form.remove_logo && (previewUrl || settings?.app_logo_url)"
+                                :src="previewUrl || settings.app_logo_url"
+                                alt="Logo Preview"
+                                class="h-8 w-auto max-w-[80px] shrink-0 rounded object-contain"
+                            />
+                            <span v-else class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand-700 text-[13px] font-semibold text-white">
+                                {{ (form.app_name || 'BluHRM').charAt(0) }}
+                            </span>
+                            <span class="truncate text-[15px] font-semibold text-gray-900">
+                                {{ form.app_name || 'BluHRM' }}
+                            </span>
+                        </div>
+                        <button
+                            v-if="(settings?.app_logo_url || previewUrl) && !form.remove_logo"
+                            type="button"
+                            @click="removeLogo"
+                            class="btn btn-danger-ghost btn-sm shrink-0"
+                        >
+                            Remove logo
+                        </button>
                     </div>
-                    <button
-                        v-if="(settings?.app_logo_url || previewUrl) && !form.remove_logo"
-                        type="button"
-                        @click="removeLogo"
-                        class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg transition-colors shrink-0"
-                    >
-                        Remove Logo
-                    </button>
                 </div>
 
-                <!-- Upload Input -->
+                <!-- Upload input -->
                 <div>
-                    <label class="block text-sm font-semibold text-gray-700 mb-2">Upload New Logo (PNG, JPG, WEBP, SVG — Max 2MB)</label>
+                    <label class="label">Upload new logo</label>
                     <input
                         type="file"
                         accept="image/png,image/jpeg,image/webp,image/svg+xml"
                         @change="onFileChange"
-                        class="w-full p-2.5 border border-gray-300 rounded-lg text-sm bg-gray-50"
+                        class="block w-full text-sm text-gray-600 file:mr-3 file:h-9 file:rounded-md file:border file:border-gray-300 file:bg-white file:px-3 file:text-sm file:font-medium file:text-gray-800 hover:file:bg-gray-50"
                     />
-                    <div v-if="form.errors.logo" class="text-red-500 text-xs mt-1">{{ form.errors.logo }}</div>
+                    <p class="hint">PNG, JPG, WEBP or SVG, up to 2 MB.</p>
+                    <div v-if="form.errors.logo" class="field-error">{{ form.errors.logo }}</div>
                 </div>
 
-                <!-- App Name -->
+                <!-- App name -->
                 <div>
-                    <label class="block text-sm font-semibold text-gray-700 mb-2">Application Name</label>
+                    <label class="label">Application name</label>
                     <input
                         v-model="form.app_name"
                         type="text"
-                        class="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 text-sm"
+                        class="input"
                         placeholder="BluHRM"
                     />
-                    <div v-if="form.errors.app_name" class="text-red-500 text-xs mt-1">{{ form.errors.app_name }}</div>
+                    <div v-if="form.errors.app_name" class="field-error">{{ form.errors.app_name }}</div>
                 </div>
+            </div>
 
-                <div class="flex justify-end pt-4 border-t border-gray-100">
-                    <button
-                        type="submit"
-                        :disabled="form.processing"
-                        class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-2.5 rounded-lg font-semibold text-sm shadow transition-colors disabled:opacity-50"
-                    >
-                        {{ form.processing ? 'Saving...' : 'Save Settings' }}
-                    </button>
-                </div>
-            </form>
-        </div>
+            <div class="card-footer">
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="btn btn-primary"
+                >
+                    {{ form.processing ? 'Saving...' : 'Save settings' }}
+                </button>
+            </div>
+        </form>
     </AdminLayout>
 </template>
 

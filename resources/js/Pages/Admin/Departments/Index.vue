@@ -1,120 +1,113 @@
 <template>
     <AdminLayout>
         <template #header>
-            Department Management
+            Departments
         </template>
 
-        <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-6">
-            
-            <!-- Left Side: Create / Edit Form -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 items-start">
+
+            <!-- Create / edit form -->
             <div class="col-span-1">
-                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
-                    <h3 class="text-lg font-bold text-gray-800 mb-4 border-b pb-2">
-                        {{ editMode ? 'Edit Department' : 'Add New Department' }}
-                    </h3>
-                    
-                    <form @submit.prevent="submit">
-                        <div class="mb-4">
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Department Name *</label>
-                            <input 
-                                type="text" 
-                                v-model="form.name" 
-                                class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500" 
+                <form @submit.prevent="submit" class="card">
+                    <div class="card-header">
+                        <h2 class="section-title">{{ editMode ? 'Edit department' : 'Add department' }}</h2>
+                    </div>
+
+                    <div class="card-body space-y-4">
+                        <div>
+                            <label class="label">Department name <span class="text-red-500">*</span></label>
+                            <input
+                                type="text"
+                                v-model="form.name"
+                                class="input"
                                 placeholder="e.g. IT, HR, Sales"
-                                required 
+                                required
                             />
+                            <div v-if="form.errors.name" class="field-error">{{ form.errors.name }}</div>
                         </div>
 
-                        <div class="mb-4">
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Parent Department</label>
-                            <select 
-                                v-model="form.parent_id" 
-                                class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500"
-                            >
-                                <option :value="null">-- This is a Main Department --</option>
-                                <!-- Only showing main departments in dropdown to avoid deep nesting -->
+                        <div>
+                            <label class="label">Parent department</label>
+                            <select v-model="form.parent_id" class="select">
+                                <option :value="null">None (main department)</option>
+                                <!-- Only main departments are listed to avoid deep nesting -->
                                 <option v-for="dept in departments" :key="dept.id" :value="dept.id">
                                     Under: {{ dept.name }}
                                 </option>
                             </select>
-                            <p class="text-xs text-gray-500 mt-1">Leave empty to create a Main Department.</p>
+                            <p class="hint">Leave empty to create a main department.</p>
                         </div>
+                    </div>
 
-                        <div class="flex gap-2 mt-6">
-                            <button 
-                                type="submit" 
-                                :disabled="form.processing"
-                                class="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-colors"
-                            >
-                                {{ editMode ? 'Update' : 'Save' }}
-                            </button>
-                            <button 
-                                v-if="editMode" 
-                                @click="resetForm" 
-                                type="button" 
-                                class="w-full py-2 bg-gray-500 hover:bg-gray-600 text-white font-bold rounded-lg transition-colors"
-                            >
-                                Cancel
-                            </button>
-                        </div>
-                    </form>
-                </div>
+                    <div class="card-footer">
+                        <button
+                            v-if="editMode"
+                            @click="resetForm"
+                            type="button"
+                            class="btn btn-ghost"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            :disabled="form.processing"
+                            class="btn btn-primary"
+                        >
+                            {{ editMode ? 'Update' : 'Save' }}
+                        </button>
+                    </div>
+                </form>
             </div>
 
-            <!-- Right Side: Department List -->
+            <!-- Department list -->
             <div class="col-span-1 md:col-span-2">
-                <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                    <div class="p-5 border-b border-gray-100 bg-gray-50">
-                        <h3 class="text-lg font-bold text-gray-800">Department List</h3>
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="section-title">
+                            All departments
+                            <span class="ml-1 font-normal text-gray-500">{{ departments.length }}</span>
+                        </h2>
                     </div>
-                    
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
+
+                    <div class="table-wrap">
+                        <table class="data-table">
                             <thead>
-                                <tr class="bg-white border-b border-gray-100 text-gray-500 text-xs uppercase tracking-wider">
-                                    <th class="p-4 font-semibold">Main Department</th>
-                                    <th class="p-4 font-semibold">Sub-Departments</th>
-                                    <th class="p-4 font-semibold text-right">Actions</th>
+                                <tr>
+                                    <th>Main department</th>
+                                    <th>Sub-departments</th>
+                                    <th class="text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-100">
-                                <tr v-for="dept in departments" :key="dept.id" class="hover:bg-slate-50 transition">
-                                    
-                                    <!-- Main Dept Name -->
-                                    <td class="p-4 font-bold text-gray-900">
+                            <tbody>
+                                <tr v-for="dept in departments" :key="dept.id">
+                                    <td class="cell-primary align-top">
                                         {{ dept.name }}
                                     </td>
-                                    
-                                    <!-- Sub Departments List -->
-                                    <td class="p-4">
-                                        <div v-if="dept.sub_departments.length > 0" class="flex flex-col gap-2">
-                                            <div v-for="sub in dept.sub_departments" :key="sub.id" class="flex items-center justify-between bg-gray-100 px-3 py-1.5 rounded text-sm text-gray-700">
+
+                                    <td>
+                                        <ul v-if="dept.sub_departments.length > 0" class="divide-y divide-gray-100 rounded-md border border-gray-200">
+                                            <li v-for="sub in dept.sub_departments" :key="sub.id" class="flex items-center justify-between gap-2 px-3 py-1.5 text-sm text-gray-700">
                                                 <span>{{ sub.name }}</span>
-                                                <div class="flex gap-2">
-                                                    <button @click="editDept(sub)" class="text-amber-600 hover:text-amber-800 font-bold text-xs">Edit</button>
-                                                    <button @click="deleteDept(sub.id)" class="text-red-600 hover:text-red-800 font-bold text-xs">Del</button>
+                                                <div class="flex gap-0.5">
+                                                    <button @click="editDept(sub)" class="btn btn-ghost btn-xs">Edit</button>
+                                                    <button @click="deleteDept(sub.id)" class="btn btn-danger-ghost btn-xs">Delete</button>
                                                 </div>
-                                            </div>
-                                        </div>
-                                        <span v-else class="text-xs text-gray-400">No Sub-departments</span>
+                                            </li>
+                                        </ul>
+                                        <span v-else class="text-xs text-gray-400">No sub-departments</span>
                                     </td>
 
-                                    <!-- Main Dept Actions -->
-                                    <td class="p-4 text-right">
-                                        <div class="flex items-center justify-end gap-2">
-                                            <button @click="editDept(dept)" class="px-3 py-1.5 bg-amber-50 text-amber-600 hover:bg-amber-500 hover:text-white border border-amber-200 text-xs font-bold rounded transition-colors">
-                                                Edit
-                                            </button>
-                                            <button @click="deleteDept(dept.id)" class="px-3 py-1.5 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 text-xs font-bold rounded transition-colors">
-                                                Delete
-                                            </button>
+                                    <td class="text-right align-top">
+                                        <div class="inline-flex items-center gap-1">
+                                            <button @click="editDept(dept)" class="btn btn-ghost btn-sm">Edit</button>
+                                            <button @click="deleteDept(dept.id)" class="btn btn-danger-ghost btn-sm">Delete</button>
                                         </div>
                                     </td>
                                 </tr>
 
                                 <tr v-if="departments.length === 0">
-                                    <td colspan="3" class="p-8 text-center text-gray-500 font-medium">
-                                        No departments found. Create one from the left panel.
+                                    <td colspan="3" class="empty">
+                                        No departments yet. Add one using the form.
                                     </td>
                                 </tr>
                             </tbody>
@@ -122,7 +115,7 @@
                     </div>
                 </div>
             </div>
-            
+
         </div>
     </AdminLayout>
 </template>
@@ -171,7 +164,7 @@ const deleteDept = async (id) => {
         title: 'Delete Department?',
         text: 'Are you sure you want to delete this department? If it is a Main Department, all its Sub-departments will also be deleted!',
         confirmButtonText: 'Yes, Delete',
-        confirmButtonColor: '#dc2626',
+        danger: true,
     });
     if (confirmed) {
         router.delete(route('departments.destroy', id), {

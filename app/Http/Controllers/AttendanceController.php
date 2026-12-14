@@ -35,7 +35,7 @@ class AttendanceController extends Controller
         $status = Shift::determineCheckInStatus($user, $currentTime, $today);
 
         Attendance::create([
-            'company_id' => $this->getActiveCompanyId(), // 🟢 ডাইনামিক কোম্পানি আইডি
+            'company_id' => $this->getActiveCompanyId(), // ডাইনামিক কোম্পানি আইডি
             'user_id' => $user->id,
             'date' => $today,
             'check_in' => $currentTime->toTimeString(),
@@ -169,8 +169,8 @@ class AttendanceController extends Controller
                     'working_minutes' => $workingMinutes ? (int) $workingMinutes : null,
                     'status' => $att->status,
                     'leave_type' => null,
-                    'late_reason' => $att->late_reason,             // 🟢 লেটের কারণ পাস করা হলো
-                    'is_late_approved' => $att->is_late_approved,   // 🟢 অ্যাডমিনের অ্যাপ্রুভাল স্ট্যাটাস পাস করা হলো
+                    'late_reason' => $att->late_reason,             // লেটের কারণ পাস করা হলো
+                    'is_late_approved' => $att->is_late_approved,   // অ্যাডমিনের অ্যাপ্রুভাল স্ট্যাটাস পাস করা হলো
                 ]);
             } elseif (isset($leaveDates[$dateString])) {
                 // পাঞ্চ নাই, কিন্তু ঐ দিনে ছুটি (Leave) অনুমোদন করা আছে
@@ -459,11 +459,11 @@ class AttendanceController extends Controller
     // ৬. Admin: Approve Late Entry
     public function approveLate($id)
     {
-        $companyId = $this->getActiveCompanyId(); // 🟢 ডাইনামিক কোম্পানি আইডি
+        $companyId = $this->getActiveCompanyId(); // ডাইনামিক কোম্পানি আইডি
         
         $attendance = Attendance::findOrFail($id);
         
-        // 🟢 কোম্পানি ম্যাচ করে কিনা সিকিউরিটি চেক
+        // কোম্পানি ম্যাচ করে কিনা সিকিউরিটি চেক
         if ($attendance->company_id !== $companyId) {
             abort(403);
         }
@@ -475,7 +475,7 @@ class AttendanceController extends Controller
         return back()->with('success', 'Late arrival approved successfully! Fine waived.');
     }
 
-    // 🟢 ৭. Admin: Manual Button Trigger for Tipsoi Cloud Sync
+    // ৭. Admin: Manual Button Trigger for Tipsoi Cloud Sync
     public function syncTipsoiAttendance(Request $request, \App\Services\TipsoiSyncService $tipsoiSync)
     {
         $request->validate(['date' => 'nullable|date_format:Y-m-d|before_or_equal:today']);
@@ -494,7 +494,7 @@ class AttendanceController extends Controller
         return back()->with('success', $result['message'] ?: 'Tipsoi machine attendance synced successfully!');
     }
 
-    // 🟢 ৮. Automatic Throttled Background Sync (Called automatically by open dashboard/attendance tabs every 20s)
+    // ৮. Automatic Throttled Background Sync (Called automatically by open dashboard/attendance tabs every 20s)
     public function autoSyncTipsoi(Request $request, \App\Services\TipsoiSyncService $tipsoiSync)
     {
         $result = $tipsoiSync->syncIfDue(20);

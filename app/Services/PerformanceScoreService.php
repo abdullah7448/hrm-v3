@@ -61,7 +61,8 @@ class PerformanceScoreService
         }
         unset($factor);
 
-        $total = $weightUsed > 0 ? round($weighted / $weightUsed, 1) : null;
+        // Factor scores are 0..1; the total is reported on a 0..100 scale (grades use 90/75/60).
+        $total = $weightUsed > 0 ? round($weighted / $weightUsed * 100, 1) : null;
 
         return [
             'month' => $start->format('Y-m'),

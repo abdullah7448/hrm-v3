@@ -60,119 +60,132 @@ const toggleDay = (d) => {
 
 <template>
     <AdminLayout>
-        <template #header>
-            <div class="flex flex-nowrap justify-between items-center gap-3 w-full">
-                <div class="flex items-center gap-3 min-w-0">
-                    <Link :href="route('kpi.index')" class="text-sm text-blue-600 font-bold shrink-0">← KPI Report</Link>
-                    <span class="truncate">KPI Rules</span>
-                </div>
-                <button type="button" @click="save" :disabled="form.processing" class="h-12 px-7 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-base font-bold shadow-sm shrink-0 whitespace-nowrap disabled:opacity-60">Save Rules</button>
-            </div>
-        </template>
+        <template #header>KPI Rules</template>
 
-        <div class="space-y-6">
-            <div v-if="Object.keys(form.errors).length" class="bg-rose-50 border border-rose-200 rounded-2xl px-5 py-3 text-sm text-rose-700">
+        <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <Link :href="route('kpi.index')" class="text-sm text-gray-500 hover:text-gray-900">&larr; KPI Report</Link>
+                    <p class="page-subtitle mt-1">Each part is scored out of 100. A metric earns points in proportion to its target, capped at full points.</p>
+                </div>
+                <button type="button" @click="save" :disabled="form.processing" class="btn btn-primary">Save rules</button>
+            </div>
+
+            <div v-if="Object.keys(form.errors).length" class="notice notice-error">
                 <p v-for="(e, k) in form.errors" :key="k">{{ e }}</p>
             </div>
 
-            <p class="text-sm text-gray-500">Each part is scored out of 100. A metric earns points in proportion to its target, capped at full points.</p>
-
             <!-- Final score & grades -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
-                    <h3 class="font-extrabold text-gray-900">Final score</h3>
-                    <div class="grid grid-cols-3 gap-3">
-                        <label class="block"><span class="text-xs font-bold text-gray-600">Attendance weight %</span>
-                            <input v-model.number="form.rules.weights.attendance" type="number" min="0" max="100" class="mt-1 w-full rounded-xl border-gray-200 text-sm" /></label>
-                        <label class="block"><span class="text-xs font-bold text-gray-600">Performance weight %</span>
-                            <input v-model.number="form.rules.weights.performance" type="number" min="0" max="100" class="mt-1 w-full rounded-xl border-gray-200 text-sm" /></label>
-                        <label class="block"><span class="text-xs font-bold text-gray-600">Min. work data days</span>
-                            <input v-model.number="form.rules.min_work_days" type="number" min="0" max="31" class="mt-1 w-full rounded-xl border-gray-200 text-sm" /></label>
-                    </div>
-                    <div>
-                        <span class="text-xs font-bold text-gray-600">Weekly off days (not counted as scheduled)</span>
-                        <div class="flex flex-wrap gap-2 mt-1">
-                            <button v-for="(d, i) in days" :key="i" type="button" @click="toggleDay(i)"
-                                :class="form.rules.weekly_off.includes(i) ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200'"
-                                class="px-3 py-1.5 rounded-lg border text-xs font-bold">{{ d }}</button>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div class="card">
+                    <div class="card-header"><h3 class="section-title">Final score</h3></div>
+                    <div class="card-body space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <label class="block"><span class="label">Attendance weight %</span>
+                                <input v-model.number="form.rules.weights.attendance" type="number" min="0" max="100" class="input" /></label>
+                            <label class="block"><span class="label">Performance weight %</span>
+                                <input v-model.number="form.rules.weights.performance" type="number" min="0" max="100" class="input" /></label>
+                            <label class="block"><span class="label">Min. work data days</span>
+                                <input v-model.number="form.rules.min_work_days" type="number" min="0" max="31" class="input" /></label>
+                        </div>
+                        <div>
+                            <span class="label">Weekly off days</span>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button v-for="(d, i) in days" :key="i" type="button" @click="toggleDay(i)"
+                                    :class="form.rules.weekly_off.includes(i) ? 'bg-brand-700 text-white border-brand-700' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'"
+                                    class="h-8 px-3 rounded-md border text-[13px] font-medium">{{ d }}</button>
+                            </div>
+                            <p class="hint">Not counted as scheduled days.</p>
                         </div>
                     </div>
                 </div>
-                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                    <h3 class="font-extrabold text-gray-900 mb-3">Grades</h3>
-                    <div v-for="(g, i) in form.rules.grades" :key="i" class="grid grid-cols-3 gap-3 mb-2 items-center">
-                        <input v-model.number="g.min" type="number" min="0" max="100" class="rounded-xl border-gray-200 text-sm" />
-                        <input v-model="g.label" type="text" class="col-span-2 rounded-xl border-gray-200 text-sm" />
+                <div class="card">
+                    <div class="card-header"><h3 class="section-title">Grades</h3></div>
+                    <div class="card-body">
+                        <div v-for="(g, i) in form.rules.grades" :key="i" class="grid grid-cols-3 gap-3 mb-2 items-center">
+                            <input v-model.number="g.min" type="number" min="0" max="100" class="input" />
+                            <input v-model="g.label" type="text" class="input col-span-2" />
+                        </div>
+                        <p class="hint">Left: minimum score for the grade.</p>
                     </div>
-                    <p class="text-[11px] text-gray-400">Left: minimum score for the grade.</p>
                 </div>
             </div>
 
             <!-- Attendance rules -->
-            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                <div class="px-6 py-4 border-b border-gray-100 flex justify-between">
-                    <h3 class="font-extrabold text-gray-900">Attendance</h3>
-                    <span class="text-xs font-bold" :class="pointsTotal(Object.values(form.rules.attendance)) === 100 ? 'text-emerald-600' : 'text-amber-600'">
+            <div class="card overflow-hidden">
+                <div class="card-header">
+                    <h3 class="section-title">Attendance</h3>
+                    <span class="text-xs font-medium tabular-nums" :class="pointsTotal(Object.values(form.rules.attendance)) === 100 ? 'text-emerald-700' : 'text-amber-700'">
                         Points total: {{ pointsTotal(Object.values(form.rules.attendance)) }} / 100
                     </span>
                 </div>
-                <table class="w-full text-sm">
-                    <thead class="text-[11px] uppercase tracking-wider text-gray-400 bg-gray-50"><tr><th class="px-6 py-2 text-left">Metric</th><th class="px-3 py-2 w-40">Target</th><th class="px-6 py-2 w-32">Points</th></tr></thead>
-                    <tbody class="divide-y divide-gray-50">
-                        <tr v-for="(m, k) in form.rules.attendance" :key="k">
-                            <td class="px-6 py-2.5 text-gray-700">{{ m.label }}</td>
-                            <td class="px-3 py-2.5"><div class="flex items-center gap-1"><input v-model="m.target" type="number" step="any" min="0" class="w-full rounded-lg border-gray-200 text-sm" /><span v-if="m.format === 'percent'" class="text-gray-400">%</span></div></td>
-                            <td class="px-6 py-2.5"><input v-model="m.points" type="number" step="any" min="0" max="100" class="w-full rounded-lg border-gray-200 text-sm" /></td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>Metric</th><th class="w-40">Target</th><th class="w-32">Points</th></tr></thead>
+                        <tbody>
+                            <tr v-for="(m, k) in form.rules.attendance" :key="k">
+                                <td>{{ m.label }}</td>
+                                <td><div class="flex items-center gap-1"><input v-model="m.target" type="number" step="any" min="0" class="input h-8" /><span v-if="m.format === 'percent'" class="text-gray-400">%</span></div></td>
+                                <td><input v-model="m.points" type="number" step="any" min="0" max="100" class="input h-8" /></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             <!-- Tasks & work updates -->
-            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                <div class="px-6 py-4 border-b border-gray-100 flex flex-wrap justify-between items-center gap-3">
+            <div class="card overflow-hidden">
+                <div class="card-header flex-wrap">
                     <div>
-                        <h3 class="font-extrabold text-gray-900">Tasks & work updates</h3>
-                        <p class="text-xs text-gray-500">From admin-assigned tasks, their review ratings and daily work updates. Metrics with no data are skipped.</p>
+                        <h3 class="section-title">Tasks & work updates</h3>
+                        <p class="text-xs text-gray-500">From assigned tasks, their review ratings and daily work updates. Metrics with no data are skipped.</p>
                     </div>
-                    <div class="flex items-center gap-4">
-                        <label class="flex items-center gap-2 text-xs font-bold text-gray-600">
+                    <div class="flex flex-wrap items-center gap-4">
+                        <label class="flex items-center gap-2 text-[13px] text-gray-700">
                             Share of performance
-                            <input v-model.number="form.rules.tasks.share" type="number" min="0" max="100" class="w-20 rounded-lg border-gray-200 text-sm" />%
+                            <input v-model.number="form.rules.tasks.share" type="number" min="0" max="100" class="input h-8 w-20" />%
                         </label>
-                        <span class="text-xs font-bold" :class="pointsTotal(Object.values(form.rules.tasks.metrics)) === 100 ? 'text-emerald-600' : 'text-amber-600'">
+                        <span class="text-xs font-medium tabular-nums" :class="pointsTotal(Object.values(form.rules.tasks.metrics)) === 100 ? 'text-emerald-700' : 'text-amber-700'">
                             Points total: {{ pointsTotal(Object.values(form.rules.tasks.metrics)) }} / 100
                         </span>
                     </div>
                 </div>
-                <table class="w-full text-sm">
-                    <thead class="text-[11px] uppercase tracking-wider text-gray-400 bg-gray-50"><tr><th class="px-6 py-2 text-left">Metric</th><th class="px-3 py-2 w-40">Target</th><th class="px-6 py-2 w-32">Points</th></tr></thead>
-                    <tbody class="divide-y divide-gray-50">
-                        <tr v-for="(m, k) in form.rules.tasks.metrics" :key="k">
-                            <td class="px-6 py-2.5 text-gray-700">{{ m.label }}</td>
-                            <td class="px-3 py-2.5"><div class="flex items-center gap-1"><input v-model="m.target" type="number" step="any" min="0" class="w-full rounded-lg border-gray-200 text-sm" /><span v-if="m.format === 'percent'" class="text-gray-400">%</span></div></td>
-                            <td class="px-6 py-2.5"><input v-model="m.points" type="number" step="any" min="0" max="100" class="w-full rounded-lg border-gray-200 text-sm" /></td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>Metric</th><th class="w-40">Target</th><th class="w-32">Points</th></tr></thead>
+                        <tbody>
+                            <tr v-for="(m, k) in form.rules.tasks.metrics" :key="k">
+                                <td>{{ m.label }}</td>
+                                <td><div class="flex items-center gap-1"><input v-model="m.target" type="number" step="any" min="0" class="input h-8" /><span v-if="m.format === 'percent'" class="text-gray-400">%</span></div></td>
+                                <td><input v-model="m.points" type="number" step="any" min="0" max="100" class="input h-8" /></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             <!-- Role templates -->
-            <div v-for="t in form.templates" :key="t.id" class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                <div class="px-6 py-4 border-b border-gray-100 flex justify-between">
-                    <h3 class="font-extrabold text-gray-900">{{ t.name }}</h3>
-                    <span class="text-xs font-bold" :class="pointsTotal(t.metrics) === 100 ? 'text-emerald-600' : 'text-amber-600'">Points total: {{ pointsTotal(t.metrics) }} / 100</span>
+            <div v-for="t in form.templates" :key="t.id" class="card overflow-hidden">
+                <div class="card-header">
+                    <h3 class="section-title">{{ t.name }}</h3>
+                    <span class="text-xs font-medium tabular-nums" :class="pointsTotal(t.metrics) === 100 ? 'text-emerald-700' : 'text-amber-700'">Points total: {{ pointsTotal(t.metrics) }} / 100</span>
                 </div>
-                <table class="w-full text-sm">
-                    <thead class="text-[11px] uppercase tracking-wider text-gray-400 bg-gray-50"><tr><th class="px-6 py-2 text-left">Metric</th><th class="px-3 py-2 w-40">Target</th><th class="px-6 py-2 w-32">Points</th></tr></thead>
-                    <tbody class="divide-y divide-gray-50">
-                        <tr v-for="(m, i) in t.metrics" :key="i">
-                            <td class="px-6 py-2.5 text-gray-700">{{ m.label }}</td>
-                            <td class="px-3 py-2.5"><div class="flex items-center gap-1"><input v-model="m.target" type="number" step="any" min="0" class="w-full rounded-lg border-gray-200 text-sm" /><span v-if="m.format === 'percent'" class="text-gray-400">%</span></div></td>
-                            <td class="px-6 py-2.5"><input v-model="m.points" type="number" step="any" min="0" max="100" class="w-full rounded-lg border-gray-200 text-sm" /></td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>Metric</th><th class="w-40">Target</th><th class="w-32">Points</th></tr></thead>
+                        <tbody>
+                            <tr v-for="(m, i) in t.metrics" :key="i">
+                                <td>{{ m.label }}</td>
+                                <td><div class="flex items-center gap-1"><input v-model="m.target" type="number" step="any" min="0" class="input h-8" /><span v-if="m.format === 'percent'" class="text-gray-400">%</span></div></td>
+                                <td><input v-model="m.points" type="number" step="any" min="0" max="100" class="input h-8" /></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="flex justify-end">
+                <button type="button" @click="save" :disabled="form.processing" class="btn btn-primary">Save rules</button>
             </div>
         </div>
     </AdminLayout>
