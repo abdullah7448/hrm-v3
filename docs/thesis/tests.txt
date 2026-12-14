@@ -1,0 +1,96 @@
+
+   PASS  Tests\Unit\ExampleTest
+  ✓ that true is true                                                                                            0.01s  
+
+   PASS  Tests\Feature\ApplicationReferralLinkTest
+  ✓ dynamic per person application links track leads and preserve history                                        3.38s  
+
+   PASS  Tests\Feature\Auth\AuthenticationTest
+  ✓ login screen can be rendered                                                                                 0.06s  
+  ✓ users can authenticate using the login screen                                                                0.06s  
+  ✓ users can not authenticate with invalid password                                                             0.30s  
+  ✓ users can logout                                                                                             0.07s  
+
+   PASS  Tests\Feature\Auth\EmailVerificationTest
+  ✓ email verification screen can be rendered                                                                    0.06s  
+  ✓ email can be verified                                                                                        0.07s  
+  ✓ email is not verified with invalid hash                                                                      0.07s  
+
+   PASS  Tests\Feature\Auth\PasswordConfirmationTest
+  ✓ confirm password screen can be rendered                                                                      0.05s  
+  ✓ password can be confirmed                                                                                    0.05s  
+  ✓ password is not confirmed with invalid password                                                              0.25s  
+
+   PASS  Tests\Feature\Auth\PasswordResetTest
+  ✓ reset password link screen can be rendered                                                                   0.07s  
+  ✓ reset password link can be requested                                                                         0.28s  
+  ✓ reset password screen can be rendered                                                                        0.29s  
+  ✓ password can be reset with valid token                                                                       0.29s  
+
+   PASS  Tests\Feature\Auth\PasswordUpdateTest
+  ✓ password can be updated                                                                                      0.06s  
+  ✓ correct password must be provided to update password                                                         0.05s  
+
+   PASS  Tests\Feature\Auth\RegistrationTest
+  ✓ registration screen is not available                                                                         0.03s  
+  ✓ public users cannot register                                                                                 0.05s  
+
+   PASS  Tests\Feature\BiometricAttendanceTest
+  ✓ biometric device registration live punches and reprocess                                                     0.15s  
+
+   PASS  Tests\Feature\CompanyShiftTest
+  ✓ company admin can crud shifts and cannot touch other company shifts                                          0.11s  
+  ✓ custom shift controls present late early out overtime and overnight                                          0.06s  
+
+   PASS  Tests\Feature\DynamicMonthPayrollTest
+  ✓ payroll auto calculates exact days for 28 29 30 and 31 day months                                            0.18s  
+
+   PASS  Tests\Feature\ExampleTest
+  ✓ the application returns a successful response                                                                0.05s  
+
+   PASS  Tests\Feature\KpiReportTest
+  ✓ telesales kpi matches the sheet                                                                              0.12s  
+  ✓ tasks and work updates are blended into performance                                                          0.11s  
+  ✓ employee without kpi role is scored from tasks                                                               0.11s  
+  ✓ manager assessment uses ratings                                                                              0.18s  
+  ✓ less than minimum report days gives no performance score                                                     0.07s  
+  ✓ ranking puts on leave last                                                                                   0.13s  
+  ✓ employee sees only own kpi and cannot open admin pages                                                       0.12s  
+  ✓ employee submits daily report and it updates on same date                                                    0.09s  
+  ✓ admin can change targets                                                                                     0.14s  
+
+   PASS  Tests\Feature\ProfileTest
+  ✓ profile page is displayed                                                                                    0.05s  
+  ✓ profile information can be updated                                                                           0.05s  
+  ✓ email verification status is unchanged when the email address is unchanged                                   0.05s  
+  ✓ employees cannot delete their own account                                                                    0.04s  
+  ✓ admin can delete their account                                                                               0.07s  
+  ✓ correct password must be provided to delete account                                                          0.06s  
+
+   PASS  Tests\Feature\SecurityHardeningTest
+  ✓ known email does not open someone elses application                                                          0.10s  
+  ✓ funnel steps require a session and documents are private                                                     0.14s  
+  ✓ approving a candidate never takes over an existing account                                                   0.11s  
+  ✓ company admin cannot mail or read documents of another company                                               0.09s  
+  ✓ department parent must belong to the same company                                                            0.08s  
+  ✓ frozen user is logged out                                                                                    0.09s  
+  ✓ removed api and integrations are gone                                                                        0.07s  
+  ✓ question html is sanitized                                                                                   0.08s  
+  ✓ unassigned biometric logs are super admin only                                                               0.10s  
+  ✓ security headers are sent                                                                                    0.08s  
+
+   PASS  Tests\Feature\TaskPerformanceTest
+  ✓ employee submits task and admin review drives the score                                                      0.10s  
+  ✓ late submission lowers the task factor                                                                       0.06s  
+  ✓ kpis are generated per employee from their own tasks                                                         0.09s  
+  ✓ self added tasks do not affect score                                                                         0.06s  
+  ✓ employee cannot touch someone elses task or assign tasks                                                     0.10s  
+  ✓ daily updates feed the updates factor                                                                        0.07s  
+
+   PASS  Tests\Feature\TipsoiAutoSyncTest
+  ✓ auto sync endpoint fetches check in and check out and throttles repeat calls                                 0.15s  
+  ✓ cron api endpoint requires valid secret and syncs attendance                                                 0.07s  
+
+  Tests:    58 passed (357 assertions)
+  Duration: 9.59s
+

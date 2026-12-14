@@ -1,0 +1,15 @@
+{
+  "name": "bluhrm-thesis",
+  "private": true,
+  "description": "Generates the BluHRM thesis (docx), its diagrams, charts and UI screenshots",
+  "scripts": {
+    "diagrams": "node diagrams.js && node charts.js",
+    "screenshots": "node shots.js",
+    "build": "node gen.js"
+  },
+  "dependencies": {
+    "docx": "^9.16.2",
+    "puppeteer-core": "^26.1.0",
+    "sharp": "^0.35.6"
+  }
+}
