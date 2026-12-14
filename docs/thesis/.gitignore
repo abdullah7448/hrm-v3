@@ -2,3 +2,4 @@ node_modules/
 preview/
 preview*.docx
 preview.html
+build/

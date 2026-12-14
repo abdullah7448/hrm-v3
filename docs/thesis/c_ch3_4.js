@@ -56,9 +56,9 @@ exports.ch3 = {
     ['tab', 'hw', 'Minimum hardware requirements', ['Component', 'Server (production)', 'Client'], [
       ['Processor', '2 vCPU, 64-bit', 'Any dual-core processor'],
       ['Memory', '2 GB RAM (4 GB recommended)', '4 GB RAM'],
-      ['Storage', '20 GB SSD plus space for uploaded documents', '—'],
+      ['Storage', '20 GB SSD plus space for uploaded documents', 'Not required'],
       ['Network', 'Public IP or domain with HTTPS', 'Broadband or 4G'],
-      ['Attendance device', 'Optional fingerprint / RFID terminal with push or cloud support', '—'],
+      ['Attendance device', 'Optional fingerprint / RFID terminal with push or cloud support', 'Not required'],
     ], [1.3, 2.8, 2.2]],
     ['tab', 'sw', 'Software requirements', ['Category', 'Requirement'], [
       ['Operating system', 'Linux (Ubuntu 22.04+) or Windows Server; Windows 10/11 with XAMPP for development'],
@@ -97,7 +97,7 @@ exports.ch4 = {
     ['ol', [
       '**Row-level tenancy.** Every tenant-owned table carries `company_id` with a foreign key to `companies`, so ownership is explicit and enforced by the database.',
       '**Referential integrity.** Relationships are declared as InnoDB foreign keys (39 in total): 29 cascade on delete and 10 set the reference to null, so deleting a company or user never leaves orphaned rows.',
-      '**Normalisation with pragmatic JSON.** Core entities are in third normal form. Data whose shape differs per company or per role — KPI template fields and metrics, KPI report values, monthly ratings, assessment answers, raw device payloads — is stored in JSON columns to avoid sparse tables.',
+      '**Normalisation with pragmatic JSON.** Core entities are in third normal form. Data whose shape differs per company or per role, such as KPI template fields and metrics, KPI report values, monthly ratings, assessment answers and raw device payloads, is stored in JSON columns to avoid sparse tables.',
       '**Auditability.** Biometric punches are stored before they are processed, with a status (`processed`, `ignored_duplicate`, `unmatched_user`, `unregistered_device`), so attendance can always be explained and re-processed.',
       '**Schema as code.** All structure is created by versioned Laravel migrations (36 migration records), which makes the schema reproducible on any server.',
     ]],
@@ -134,17 +134,17 @@ exports.ch4 = {
     ['p', 'Because almost every table references `companies` and many reference `users`, a single diagram would be unreadable. The ER model is therefore presented as three views. Crow’s-foot notation is used: the double bar marks the “one” side and the fork marks the “many” side.'],
     ['h3', '4.3.1 Tenant and organisation view'],
     ['p', '{fig:er1} shows the company as the root of each tenant. A company owns its users, departments, positions, question bank, shifts, biometric devices, KPI templates and settings, and e-mail templates. A user additionally references a shift and a KPI template of the same company, and a department may reference a parent department to form a hierarchy.'],
-    ['fig', 'er1', 'dia/er-tenant.png', 'ER diagram — tenant and organisation entities', 6.2],
+    ['fig', 'er1', 'dia/er-tenant.png', 'ER diagram of the tenant and organisation entities', 6.2],
     ['h3', '4.3.2 Workforce operations view'],
-    ['p', '{fig:er2} centres on `users`. Each employee has many daily attendance rows, leave requests, payroll records, biometric logs, tasks, work updates, KPI daily reports and monthly reviews. `tasks` has three references to `users` — the assignee, the creator and the reviewer — and `work_updates.task_id` links an update to the task it describes. Every table in this view also carries `company_id`, which allows tenant-scoped queries without joins.'],
-    ['fig', 'er2', 'dia/er-operations.png', 'ER diagram — workforce operations centred on users', 6.2],
+    ['p', '{fig:er2} centres on `users`. Each employee has many daily attendance rows, leave requests, payroll records, biometric logs, tasks, work updates, KPI daily reports and monthly reviews. `tasks` has three references to `users` (the assignee, the creator and the reviewer), and `work_updates.task_id` links an update to the task it describes. Every table in this view also carries `company_id`, which allows tenant-scoped queries without joins.'],
+    ['fig', 'er2', 'dia/er-operations.png', 'ER diagram of workforce operations centred on users', 6.2],
     ['h3', '4.3.3 Recruitment view'],
     ['p', '{fig:er3} shows the recruitment entities. A candidate belongs to one company and optionally to the referral link through which they applied. Each funnel step stores an answer sheet in `candidate_assessments`. On approval, a new `users` row is created from the candidate’s data and assigned the Employee role.'],
-    ['fig', 'er3', 'dia/er-recruitment.png', 'ER diagram — recruitment entities and the approval path', 6.2],
+    ['fig', 'er3', 'dia/er-recruitment.png', 'ER diagram of the recruitment entities and the approval path', 6.2],
 
     ['h2', '4.4 Data Dictionary'],
     ['p', 'The data dictionary for the most important tables is given below. Types follow MySQL notation; “FK → t” means a foreign key to table t.'],
-    ['tab', 'dd-users', 'Data dictionary — users', ['Column', 'Type', 'Description'], [
+    ['tab', 'dd-users', 'Data dictionary of the users table', ['Column', 'Type', 'Description'], [
       ['id', 'bigint unsigned, PK', 'Surrogate key'],
       ['company_id', 'bigint, FK → companies, null', 'Tenant; null only for the Super Admin'],
       ['emp_id', 'varchar', 'Company employee code, e.g. GR-001'],
@@ -159,7 +159,7 @@ exports.ch4 = {
       ['employment_status', 'varchar', 'active, resigned or fired'],
       ['is_active', 'tinyint(1)', 'Login allowed; inactive users are logged out'],
     ], [2.3, 2, 3.2], { size: 18 }],
-    ['tab', 'dd-att', 'Data dictionary — attendances', ['Column', 'Type', 'Description'], [
+    ['tab', 'dd-att', 'Data dictionary of the attendances table', ['Column', 'Type', 'Description'], [
       ['id', 'bigint unsigned, PK', 'Surrogate key'],
       ['company_id / user_id', 'bigint, FK', 'Tenant and employee'],
       ['date', 'date', 'Working date (one row per employee per date)'],
@@ -170,7 +170,7 @@ exports.ch4 = {
       ['device_identifier, punch_type, ip_address', 'varchar', 'Source of the record: device cloud id, verify mode or web IP'],
       ['logged_time / sync_time', 'timestamp', 'Device time of the punch and time it reached the server'],
     ], [2.3, 2, 3.2], { size: 18 }],
-    ['tab', 'dd-tasks', 'Data dictionary — tasks', ['Column', 'Type', 'Description'], [
+    ['tab', 'dd-tasks', 'Data dictionary of the tasks table', ['Column', 'Type', 'Description'], [
       ['id', 'bigint unsigned, PK', 'Surrogate key'],
       ['company_id', 'bigint, FK → companies', 'Tenant'],
       ['assigned_to / created_by / reviewed_by', 'bigint, FK → users', 'Assignee, creator and reviewer'],
@@ -182,7 +182,7 @@ exports.ch4 = {
       ['submitted_at, submission_note, submission_link', 'timestamp, text, varchar', 'Employee submission'],
       ['rating, review_note, reviewed_at', 'tinyint, text, timestamp', 'Admin review on a 1–5 scale'],
     ], [2.3, 2, 3.2], { size: 18 }],
-    ['tab', 'dd-bio', 'Data dictionary — biometric_devices and biometric_logs', ['Column', 'Type', 'Description'], [
+    ['tab', 'dd-bio', 'Data dictionary of the biometric_devices and biometric_logs tables', ['Column', 'Type', 'Description'], [
       ['biometric_devices.cloud_id', 'varchar(100)', 'Device identity reported by the terminal'],
       ['biometric_devices.serial_number, model_name, firmware_version', 'varchar', 'Hardware details captured at registration'],
       ['biometric_devices.is_online, last_seen_at, last_punch_at', 'tinyint, timestamp', 'Live device health'],
@@ -192,7 +192,7 @@ exports.ch4 = {
       ['biometric_logs.status, message', 'varchar', 'Processing outcome and human-readable explanation'],
       ['biometric_logs.raw_payload', 'longtext (JSON)', 'Original record for audit and re-processing'],
     ], [3, 1.6, 3], { size: 18 }],
-    ['tab', 'dd-cand', 'Data dictionary — candidates', ['Column', 'Type', 'Description'], [
+    ['tab', 'dd-cand', 'Data dictionary of the candidates table', ['Column', 'Type', 'Description'], [
       ['company_id', 'bigint, FK → companies', 'Company the candidate applied to'],
       ['referral_link_id', 'bigint, FK → application_referral_links, null', 'Recruiter link used (null = direct)'],
       ['referred_by_name, referred_by_slug', 'varchar', 'Snapshot of the recruiter, kept even if the link is later deleted'],

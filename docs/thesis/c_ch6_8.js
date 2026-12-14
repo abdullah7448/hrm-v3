@@ -1,7 +1,7 @@
 exports.ch6 = {
   title: 'Analytical Modelling and Security Design',
   blocks: [
-    ['p', 'This chapter formalises the computations performed by BluHRM — the monthly performance score, the attendance rule, the KPI points model and the payslip — models the biometric ingestion load as a queue, and presents the security design.'],
+    ['p', 'This chapter formalises the computations performed by BluHRM, namely the monthly performance score, the attendance rule, the KPI points model and the payslip. It then models the biometric ingestion load as a queue and presents the security design.'],
 
     ['h2', '6.1 Monthly Performance Score'],
     ['p', 'The performance score of an employee for a month is a weighted average of four factors, each normalised to the interval [0, 1] ({fig:score}). Let *W* be the number of working days in the month up to today, excluding the weekly holiday (Friday) and days of approved leave.'],
@@ -30,7 +30,7 @@ exports.ch6 = {
     ['h3', '6.3.1 KPI points'],
     ['p', 'Each KPI metric *j* has a target τⱼ and a maximum number of points pⱼ. For a metric where higher is better, the points earned are proportional to achievement and capped at the maximum:'],
     ['eq', 'pointsⱼ = min(actualⱼ / τⱼ, 1) · pⱼ', 'kpi'],
-    ['p', 'The attendance KPI and the role KPI are each the sum of their metric points (out of 100), and the final KPI is their weighted combination — 20% attendance and 80% role performance by default. When an employee also has task data, 25% of the performance part is taken from task metrics.'],
+    ['p', 'The attendance KPI and the role KPI are each the sum of their metric points (out of 100), and the final KPI is their weighted combination, with 20% attendance and 80% role performance by default. When an employee also has task data, 25% of the performance part is taken from task metrics.'],
     ['h3', '6.3.2 Payslip'],
     ['p', 'Let *B* be the basic salary, *Dₘ* the number of days in the month, *P* and *L* the present and late days, and *Lᵤ* the late days whose reason was not approved. Then:'],
     ['eq', 'd = B / Dₘ,      E = B  if  P + L ≥ Dₘ,  otherwise  (P + L) · d', 'pay1'],
@@ -54,13 +54,13 @@ exports.ch6 = {
     ['h2', '6.5 Security Design'],
     ['p', 'The security design follows the OWASP Top 10 [7] and the authentication guidance of NIST SP 800-63B [18]. {tab:sec} maps each threat to the control implemented in BluHRM and to the test that verifies it where applicable.'],
     ['tab', 'sec', 'Threats, controls and verification', ['Threat (OWASP 2021)', 'Control in BluHRM', 'Verification'], [
-      ['Broken access control (A01) — cross-tenant access', 'Single tenant-resolution rule; company-scoped findOrFail; scoped Rule::exists validation', 'SecurityHardeningTest, CompanyShiftTest, TaskPerformanceTest'],
-      ['Broken access control (A01) — privilege escalation', 'Role middleware per route group; employees cannot open admin routes or delete their own account', 'KpiReportTest, ProfileTest'],
-      ['Broken access control (A01) — document disclosure', 'Files on a private disk streamed only after an ownership check; no public URLs', 'SecurityHardeningTest'],
+      ['Broken access control (A01): cross-tenant access', 'Single tenant-resolution rule; company-scoped findOrFail; scoped Rule::exists validation', 'SecurityHardeningTest, CompanyShiftTest, TaskPerformanceTest'],
+      ['Broken access control (A01): privilege escalation', 'Role middleware per route group; employees cannot open admin routes or delete their own account', 'KpiReportTest, ProfileTest'],
+      ['Broken access control (A01): document disclosure', 'Files on a private disk streamed only after an ownership check; no public URLs', 'SecurityHardeningTest'],
       ['Cryptographic failures (A02)', 'bcrypt password hashing; HTTPS with HSTS header in production; secrets only in .env', 'Configuration review'],
-      ['Injection (A03) — SQL', 'Eloquent query builder with bound parameters; no raw user input in SQL', 'Code review'],
-      ['Injection (A03) — XSS', 'Vue escapes output by default; HTML in admin-authored questions is sanitised on save', 'SecurityHardeningTest'],
-      ['Insecure design (A04) — account takeover via funnel', 'Approval refuses if the e-mail already has an account; funnel steps bound to the session, not to an e-mail lookup', 'SecurityHardeningTest'],
+      ['Injection (A03): SQL', 'Eloquent query builder with bound parameters; no raw user input in SQL', 'Code review'],
+      ['Injection (A03): XSS', 'Vue escapes output by default; HTML in admin-authored questions is sanitised on save', 'SecurityHardeningTest'],
+      ['Insecure design (A04): account takeover via funnel', 'Approval refuses if the e-mail already has an account; funnel steps bound to the session, not to an e-mail lookup', 'SecurityHardeningTest'],
       ['Security misconfiguration (A05)', 'X-Content-Type-Options, X-Frame-Options, Referrer-Policy and Permissions-Policy on every response; debug off in production', 'SecurityHardeningTest'],
       ['Identification and authentication failures (A07)', 'Login throttling; session regeneration; deactivated users and suspended companies are logged out on the next request', 'AuthenticationTest, SecurityHardeningTest'],
       ['Request forgery (CSRF)', 'Laravel CSRF token on every state-changing web request', 'Framework middleware'],
@@ -70,7 +70,7 @@ exports.ch6 = {
     ], [2.1, 3.1, 1.9], { size: 18 }],
 
     ['h2', '6.6 Summary'],
-    ['p', 'This chapter defined the scoring, attendance, KPI and payroll computations precisely, showed with a queueing model that the biometric pipeline has ample capacity for the target market, and presented the threat-to-control mapping that protects tenant data. Chapter 7 reports how these properties were tested.'],
+    ['p', 'This chapter defined the scoring, attendance, KPI and payroll computations precisely, showed with a queueing model that the biometric pipeline has sufficient capacity for the target market, and presented the threat-to-control mapping that protects tenant data. Chapter 7 reports how these properties were tested.'],
   ],
 };
 
@@ -135,14 +135,14 @@ exports.ch7 = {
 
     ['h2', '7.5 Results on the Demonstration Data'],
     ['p', 'The seeded data set reproduces realistic patterns: 1,188 attendance records for three companies over six weeks, of which 1,016 (85.5%) were on time and 172 (14.5%) late; 124 tasks in all states (35 pending, 21 in progress, 20 submitted, 48 reviewed); 21 leave requests (8 approved, 7 pending, 6 rejected); and 27 candidates (22 pending, 3 approved, 2 rejected).'],
-    ['p', '{fig:scores-chart} shows the monthly performance scores computed by the system for Grow Wave in November 2026. Scores spread from 26.7 to 82.8, which shows that the model separates strong and weak performers rather than compressing everyone into a narrow band. The low daily-update factor (around 8%) across the company is visible in every breakdown and points to a process issue — staff rarely posted updates — that management could act on. Such insight was not available from the spreadsheets previously used.'],
-    ['fig', 'scores-chart', 'dia/chart-scores.png', 'Monthly performance score per employee — Grow Wave, November 2026', 6.0],
+    ['p', '{fig:scores-chart} shows the monthly performance scores computed by the system for Grow Wave in November 2026. Scores spread from 26.7 to 82.8, which shows that the model separates strong and weak performers rather than compressing everyone into a narrow band. The low daily-update factor (around 8%) across the company is visible in every breakdown and points to a process issue that management could act on: staff rarely posted daily updates. Such insight was not available from the spreadsheets previously used.'],
+    ['fig', 'scores-chart', 'dia/chart-scores.png', 'Monthly performance score per employee at Grow Wave, November 2026', 6.0],
 
     ['h2', '7.6 Discussion'],
     ['p', 'The results indicate that the objectives of Section 1.4 were met. All functional requirements in {tab:fr} are implemented and reachable from the user interface. The automated suite gives confidence that business rules such as late classification, payroll day counts and score weighting behave as specified, and the security tests demonstrate that one tenant cannot read or modify another tenant’s data through the routes tested. The main threat to validity is that the demonstration data is synthetic; a pilot deployment with a real company would provide usage data and measured response times to replace the assumed service time in Section 6.4.'],
 
     ['h2', '7.7 Summary'],
-    ['p', 'BluHRM passed all 58 automated tests and all black-box scenarios, and produced plausible, explainable results on the demonstration data. The final chapter summarises the work and outlines future improvements.'],
+    ['p', 'BluHRM passed all 58 automated tests and all black-box scenarios, and produced plausible results that can be traced back to their inputs on the demonstration data. The final chapter summarises the work and outlines future improvements.'],
   ],
 };
 
@@ -150,8 +150,8 @@ exports.ch8 = {
   title: 'Conclusion and Future Work',
   blocks: [
     ['h2', '8.1 Conclusion'],
-    ['p', 'This thesis presented BluHRM, a multi-tenant SaaS Human Resource Management System for small and medium-sized companies. A single deployment serves many companies, each isolated by a tenant key that is enforced in the database, in a single tenant-resolution rule and in validation, and verified by automated tests. The system integrates biometric terminals in real time, automates leave, tasks and daily updates, provides role-specific KPI reporting and an explainable monthly performance score, generates payslips that respect the real length of each month, and runs a secure public recruitment funnel that turns approved candidates into employees in one step.'],
-    ['p', 'The work demonstrates that modern open-source web technologies — Laravel, Vue with Inertia.js, Tailwind CSS and MySQL — are sufficient to build a cohesive, secure and maintainable SaaS product at low cost. The database design, the formal models of Chapter 6 and the 58 passing tests provide a solid base for further development.'],
+    ['p', 'This thesis presented BluHRM, a multi-tenant SaaS Human Resource Management System for small and medium-sized companies. A single deployment serves many companies, each isolated by a tenant key that is enforced in the database, in a single tenant-resolution rule and in validation, and verified by automated tests. The system integrates biometric terminals in real time, automates leave, tasks and daily updates, provides role-specific KPI reporting and a transparent monthly performance score, generates payslips that respect the real length of each month, and runs a secure public recruitment funnel that turns approved candidates into employees in one step.'],
+    ['p', 'The work demonstrates that modern open-source web technologies (Laravel, Vue with Inertia.js, Tailwind CSS and MySQL) are sufficient to build a secure and maintainable SaaS product at low cost. The database design, the formal models of Chapter 6 and the 58 passing tests provide a solid base for further development.'],
 
     ['h2', '8.2 Limitations'],
     ['ul', [
@@ -175,7 +175,7 @@ exports.ch8 = {
     ]],
 
     ['h2', '8.4 Final Remarks'],
-    ['p', 'BluHRM moves the daily HR work of a small company — attendance, leave, tasks, evaluation, pay and hiring — from scattered spreadsheets into one secure system that many companies can share. With the improvements listed above, it can grow from an academic project into a production service for the local SME market.'],
+    ['p', 'BluHRM moves the daily HR work of a small company, from attendance and leave to tasks, evaluation, pay and hiring, out of scattered spreadsheets into one secure system that many companies can share. With the improvements listed above, it can grow from an academic project into a production service for the local SME market.'],
   ],
 };
 
@@ -191,7 +191,7 @@ exports.references = [
   'P. Mell and T. Grance, “The NIST Definition of Cloud Computing,” National Institute of Standards and Technology, Special Publication 800-145, 2011.',
   'F. Chong and G. Carraro, “Architecture Strategies for Catching the Long Tail,” Microsoft Corporation, MSDN Library, Apr. 2006.',
   'G. Dessler, *Human Resource Management*, 16th ed. Pearson, 2020.',
-  'R. S. Kaplan and D. P. Norton, “The Balanced Scorecard — Measures That Drive Performance,” *Harvard Business Review*, vol. 70, no. 1, pp. 71–79, 1992.',
+  'R. S. Kaplan and D. P. Norton, “The Balanced Scorecard: Measures That Drive Performance,” *Harvard Business Review*, vol. 70, no. 1, pp. 71–79, 1992.',
   'A. K. Jain, A. Ross, and S. Prabhakar, “An introduction to biometric recognition,” *IEEE Trans. Circuits and Systems for Video Technology*, vol. 14, no. 1, pp. 4–20, 2004.',
   'OrangeHRM Inc., “OrangeHRM Open Source HR Management.” [Online]. Available: https://www.orangehrm.com (accessed Dec. 2026).',
   'BambooHR LLC, “BambooHR.” [Online]. Available: https://www.bamboohr.com (accessed Dec. 2026).',

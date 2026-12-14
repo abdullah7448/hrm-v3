@@ -11,7 +11,7 @@ exports.ch1 = {
     ['ol', [
       '**Fragmented attendance.** Biometric terminals store punches locally; HR staff copy them by hand, so late arrivals and absences are discovered days later and disputes are common.',
       '**No single employee record.** Personal information, documents (CV, NID, certificates), salary and shift are spread across files, which makes audits and payroll error-prone.',
-      '**Unmeasured performance.** Managers assign work through chat and rate employees from memory. There is no consistent, explainable measure of performance.',
+      '**Unmeasured performance.** Managers assign work through chat and rate employees from memory. There is no consistent measure of performance that both sides accept.',
       '**Manual recruitment.** Applications arrive by email, tests are marked by hand, and it is hard to know which recruiter or campaign brought a candidate.',
       '**Unsuitable commercial tools.** International HR platforms are priced per employee in foreign currency, assume a Saturday–Sunday weekend and rarely integrate with local biometric devices.',
       '**Weak data protection.** Spreadsheets shared over messaging apps expose salaries and identity documents to anyone who receives the file.',
@@ -19,7 +19,7 @@ exports.ch1 = {
 
     ['h2', '1.3 Motivation'],
     ['p', 'The motivation for this project is to show that a carefully engineered, open-technology web application can solve the problems above for many companies at once. A single deployment of BluHRM can host any number of companies, each with its own administrators, employees, shifts, devices and recruitment links. Because the platform owner (Super Admin) can operate it for several clients, the cost per company stays low, while each company still receives a complete, isolated HR workspace.'],
-    ['p', 'A second motivation is academic: the project combines several core areas of computer science — database design, web application architecture, access control, real-time device integration, algorithm design for scoring, and software testing — in one realistic system.'],
+    ['p', 'A second motivation is academic: the project combines several core areas of computer science in one realistic system: database design, web application architecture, access control, real-time device integration, algorithm design for scoring, and software testing.'],
 
     ['h2', '1.4 Objectives'],
     ['p', 'The main objective is to design, implement and evaluate a secure multi-tenant SaaS HRM system for small and medium-sized companies. The specific objectives are:'],
@@ -42,18 +42,18 @@ exports.ch1 = {
       '**A working multi-tenant SaaS HRM** with 123 routes, 20 application controllers, 5 domain services and 22 domain models, delivered as a single-page application through Inertia.js (Chapters 3 and 5).',
       '**A tenant-isolated database design** of 35 tables with 39 foreign-key constraints and documented data dictionaries (Chapter 4).',
       '**A biometric ingestion pipeline** that accepts device pushes through a WebSocket bridge and converts raw punches into check-in, check-out, late and duplicate decisions (Sections 5.7 and 6.2).',
-      '**An explainable performance model** that weights four factors and re-normalises missing data so that no employee is penalised for the absence of an input (Section 6.1).',
+      '**A transparent performance model** that weights four factors and re-normalises missing data so that no employee is penalised for the absence of an input (Section 6.1).',
       '**A secure recruitment funnel** with per-recruiter referral links, rate limiting, private document storage and transactional candidate approval (Section 5.12).',
       '**A security and test suite** of 58 automated tests, including tests that prove one company cannot read or modify another company’s data (Chapter 7).',
       '**A consistent design system** (colour, typography and components) applied to every screen, so that the interface reads as one product (Section 5.14).',
     ]],
 
     ['h2', '1.7 Development Methodology'],
-    ['p', 'The project followed an iterative and incremental process ({fig:method}). After an initial requirement analysis and database design, the system was built module by module — attendance first, then leave, tasks, KPI and finally recruitment. Each module passed through implementation, automated testing and a security review before the next one began, and earlier modules were revisited when later requirements exposed gaps. This approach kept a working system available at every stage and allowed the requirements to be refined from real use.'],
+    ['p', 'The project followed an iterative and incremental process ({fig:method}). After an initial requirement analysis and database design, the system was built module by module, starting with attendance and followed by leave, tasks, KPI and finally recruitment. Each module passed through implementation, automated testing and a security review before the next one began, and earlier modules were revisited when later requirements exposed gaps. This approach kept a working system available at every stage and allowed the requirements to be refined from real use.'],
     ['fig', 'method', 'dia/methodology.png', 'Iterative-incremental development process followed for BluHRM', 6.2],
 
     ['h2', '1.8 Organisation of the Thesis'],
-    ['p', 'The remainder of this thesis is organised as follows. **Chapter 2** reviews HRM systems, SaaS multi-tenancy models, biometric attendance and performance management, and compares existing products. **Chapter 3** analyses requirements and presents the system architecture. **Chapter 4** describes the database architecture in detail. **Chapter 5** walks through the implementation of every module with screenshots of the working interface. **Chapter 6** presents the analytical models — scoring, attendance, payroll and load — and the security design. **Chapter 7** reports testing and results, and **Chapter 8** concludes with limitations and future work.'],
+    ['p', 'The remainder of this thesis is organised as follows. **Chapter 2** reviews HRM systems, SaaS multi-tenancy models, biometric attendance and performance management, and compares existing products. **Chapter 3** analyses requirements and presents the system architecture. **Chapter 4** describes the database architecture in detail. **Chapter 5** walks through the implementation of every module with screenshots of the working interface. **Chapter 6** presents the analytical models for scoring, attendance, payroll and load, together with the security design. **Chapter 7** reports testing and results, and **Chapter 8** concludes with limitations and future work.'],
 
     ['h2', '1.9 Summary'],
     ['p', 'This chapter introduced the problem of fragmented HR operations in small companies, explained why a multi-tenant SaaS approach is suitable, and listed the objectives, scope and contributions of BluHRM. The next chapter places the work in the context of existing research and products.'],
@@ -65,7 +65,7 @@ exports.ch2 = {
   blocks: [
     ['h2', '2.1 Human Resource Management Systems'],
     ['p', 'A Human Resource Management System (HRMS) is an information system that supports the core HR functions: personnel records, time and attendance, leave, performance management, recruitment and payroll [11]. Early HR systems were modules of large on-premise ERP suites and were affordable only to big organisations. Over the last fifteen years, cloud delivery has made the same functions available to small firms through a browser and a monthly subscription.'],
-    ['p', 'Modern HRMS products are usually organised around an **employee master record**, with every other function — attendance, leave, tasks, evaluation and pay — linked to it. BluHRM follows the same principle: the `users` table is the hub of all operational data (Chapter 4).'],
+    ['p', 'Modern HRMS products are usually organised around an **employee master record**, and every other function (attendance, leave, tasks, evaluation and pay) is linked to it. BluHRM follows the same principle: the `users` table is the hub of all operational data (Chapter 4).'],
 
     ['h2', '2.2 Software as a Service and Multi-Tenancy'],
     ['p', 'NIST defines SaaS as the capability to use a provider’s applications running on a cloud infrastructure, accessible from various client devices through a thin client such as a web browser [9]. Chong and Carraro describe a maturity model in which the most efficient SaaS applications serve all customers from one configurable, multi-tenant instance [10]. Bezemer and Zaidman point out that multi-tenancy reduces operating cost but increases the risk that a programming error exposes one tenant’s data to another, so isolation must be designed and tested deliberately [8].'],
@@ -92,12 +92,12 @@ exports.ch2 = {
     ['p', 'Several HR systems were studied to identify common features and gaps. **OrangeHRM** is an open-source, self-hosted HRM written in PHP that offers personnel, leave, time, recruitment and performance modules [14]. **BambooHR** is a commercial SaaS HR platform focused on employee records, time-off, performance and hiring [15]. **Zoho People** is a commercial SaaS HR suite with attendance, leave and performance features and integrations with attendance devices [16]. {tab:compare} compares them with BluHRM at the level of capability categories, based on their public product documentation at the time of writing.'],
     ['tab', 'compare', 'Capability comparison of BluHRM with existing HR systems', ['Capability', 'OrangeHRM (open source)', 'BambooHR', 'Zoho People', 'BluHRM'], [
       ['Delivery model', 'Self-hosted', 'SaaS', 'SaaS', 'SaaS, self-hostable'],
-      ['One installation serves many client companies', 'No (one organisation)', 'Vendor-operated', 'Vendor-operated', 'Yes — Super Admin manages companies'],
+      ['One installation serves many client companies', 'No (one organisation)', 'Vendor-operated', 'Vendor-operated', 'Yes (managed by the Super Admin)'],
       ['Pricing model', 'Free (community)', 'Per employee subscription', 'Per employee subscription', 'Free / own hosting cost'],
-      ['Direct biometric terminal push', 'Via add-ons', 'Via integrations', 'Supported', 'Yes — WebSocket bridge + cloud pull'],
+      ['Direct biometric terminal push', 'Via add-ons', 'Via integrations', 'Supported', 'Yes (WebSocket bridge and cloud pull)'],
       ['Local weekly holiday (Friday) built in', 'Configurable', 'Configurable', 'Configurable', 'Yes, default'],
-      ['Automatic monthly performance score', 'Manual reviews', 'Manual reviews', 'Goal / appraisal based', 'Yes — weighted, explainable'],
-      ['Public multi-step recruitment funnel with tests', 'Recruitment module', 'Applicant tracking', 'Via Zoho Recruit', 'Yes — IQ, department test, documents, NDA'],
+      ['Automatic monthly performance score', 'Manual reviews', 'Manual reviews', 'Goal / appraisal based', 'Yes (weighted factors)'],
+      ['Public multi-step recruitment funnel with tests', 'Recruitment module', 'Applicant tracking', 'Via Zoho Recruit', 'Yes (IQ, department test, documents, NDA)'],
       ['Per-recruiter referral links', 'No', 'Source tracking', 'Via Zoho Recruit', 'Yes'],
     ], [2, 1.4, 1.3, 1.3, 1.6], { size: 18 }],
 
@@ -107,7 +107,7 @@ exports.ch2 = {
       ['Server framework', 'Laravel [1]', '12.x', 'Mature MVC framework with ORM, migrations, validation, queues, rate limiting and a strong security baseline'],
       ['Language / runtime', 'PHP', '8.2+', 'Widely available on low-cost hosting; required by Laravel 12'],
       ['Front-end framework', 'Vue.js [2]', '3.4', 'Reactive components with a gentle learning curve'],
-      ['Client–server bridge', 'Inertia.js [3]', '2.0', 'Builds an SPA with server-side routing and controllers — no separate REST API to secure'],
+      ['Client–server bridge', 'Inertia.js [3]', '2.0', 'Builds an SPA with server-side routing and controllers, so no separate REST API has to be secured'],
       ['Styling', 'Tailwind CSS [5]', '3.x', 'Utility classes plus a small component layer give a consistent design system'],
       ['Authorisation', 'Spatie laravel-permission [4]', '6.x', 'Proven role and permission storage, middleware and helpers'],
       ['Routing in JS', 'Ziggy', '2.x', 'Uses Laravel route names inside Vue, avoiding hard-coded URLs'],
@@ -118,7 +118,7 @@ exports.ch2 = {
     ], [1.3, 1.5, 0.8, 3.4]],
 
     ['h2', '2.8 Research Gap'],
-    ['p', 'The review shows that the required functions exist separately — open-source HRMs for records and leave, commercial suites for SaaS delivery, and cloud attendance services for devices. What is missing for small Bangladeshi companies is an affordable system that combines: (i) true multi-company operation by a single service provider, (ii) direct integration with local biometric terminals, (iii) an automatic and explainable performance score, and (iv) a secure, test-based recruitment funnel — all in one consistent interface. BluHRM addresses this gap.'],
+    ['p', 'The review shows that the required functions exist, but separately: open-source HRMs handle records and leave, commercial suites offer SaaS delivery, and cloud attendance services handle devices. What is missing for small Bangladeshi companies is an affordable system that combines: (i) true multi-company operation by a single service provider, (ii) direct integration with local biometric terminals, (iii) an automatic and transparent performance score, and (iv) a secure, test-based recruitment funnel, all within one interface. BluHRM addresses this gap.'],
 
     ['h2', '2.9 Summary'],
     ['p', 'This chapter reviewed HRM systems, SaaS multi-tenancy strategies, biometric attendance, performance measurement and online recruitment, compared three existing systems and justified the technology stack. The next chapter turns these findings into concrete requirements and an architecture.'],

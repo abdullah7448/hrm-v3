@@ -5,10 +5,12 @@
   "scripts": {
     "diagrams": "node diagrams.js && node charts.js",
     "screenshots": "node shots.js",
-    "build": "node gen.js"
+    "build": "node gen.js",
+    "pdf": "node pdf.js"
   },
   "dependencies": {
     "docx": "^9.16.2",
+    "pagedjs": "^0.4.3",
     "puppeteer-core": "^26.1.0",
     "sharp": "^0.35.6"
   }

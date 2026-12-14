@@ -1,0 +1,94 @@
+/* Print stylesheet for the BluHRM thesis (CSS paged media, rendered with Paged.js). */
+@page {
+  size: A4;
+  margin: 1in 1in 1in 1.5in;
+}
+@page cover {
+  @top-right { content: none; }
+  @bottom-center { content: none; }
+}
+@page front {
+  @top-right { content: "__SHORT__"; font: italic 10pt "Times New Roman", serif; border-bottom: 0.5pt solid #000; vertical-align: bottom; padding-bottom: 4pt; }
+  @bottom-center { content: counter(page, lower-roman); font: 11pt "Times New Roman", serif; }
+}
+@page main {
+  @top-right { content: string(chap, first-except); font: italic 10pt "Times New Roman", serif; vertical-align: bottom; padding-bottom: 4pt; }
+  @bottom-center { content: counter(page); font: 11pt "Times New Roman", serif; }
+}
+
+html { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #000; }
+body { margin: 0; }
+p { line-height: 1.5; text-align: justify; margin: 0 0 8pt; orphans: 3; widows: 3; }
+a { color: inherit; text-decoration: none; }
+code { font-family: Consolas, "Courier New", monospace; font-size: 10.5pt; }
+b { font-weight: bold; }
+
+section.cover { page: cover; text-align: center; line-height: 1.4; }
+section.fm { page: front; break-before: page; }
+section.chapter { page: main; break-before: page; }
+section.chapter.first { counter-reset: page 1; }
+
+/* cover */
+.c-uni { font-size: 14pt; font-weight: bold; margin-top: 0.2in; }
+.c-col { font-size: 13pt; font-weight: bold; margin-bottom: 0.55in; }
+.c-on { font-style: italic; margin-bottom: 8pt; }
+.c-title { font-size: 18pt; font-weight: bold; line-height: 1.35; margin: 0 0.2in 10pt; }
+.c-sub { font-style: italic; font-size: 13pt; margin: 0 0.3in 0.6in; }
+.c-lbl { font-style: italic; margin-top: 0.35in; margin-bottom: 4pt; }
+.c-name { font-size: 14pt; font-weight: bold; margin-bottom: 2pt; }
+.c-req { margin-top: 0.55in; }
+.c-deg { font-weight: bold; font-size: 12.5pt; margin-top: 4pt; }
+.c-dept { font-weight: bold; margin-top: 0.35in; line-height: 1.5; }
+
+/* headings */
+h1.fmt { text-align: center; font-size: 16pt; margin: 0 0 18pt; }
+.chno { text-align: center; font-weight: bold; font-size: 14pt; margin-top: 0.3in; }
+h1.cht { text-align: center; font-size: 16pt; margin: 6pt 0 24pt; }
+h2 { font-size: 14pt; margin: 16pt 0 6pt; break-after: avoid; }
+h3 { font-size: 12pt; margin: 12pt 0 4pt; break-after: avoid; }
+.runhead { string-set: chap content(text); height: 0; overflow: hidden; font-size: 0; margin: 0; }
+
+/* lists */
+ul, ol { margin: 0 0 8pt; padding-left: 0.35in; }
+li { line-height: 1.45; text-align: justify; margin-bottom: 3pt; }
+
+/* figures and tables */
+figure { margin: 10pt 0 12pt; text-align: center; break-inside: avoid; }
+figure img { display: block; margin: 0 auto; max-width: 100%; }
+figcaption { font-size: 11pt; margin-top: 6pt; line-height: 1.3; }
+.tbl { margin: 10pt 0 12pt; }
+.tcap { text-align: center; font-size: 11pt; margin-bottom: 5pt; break-after: avoid; line-height: 1.3; }
+table { width: 100%; border-collapse: collapse; font-size: 10pt; line-height: 1.3; }
+table.small { font-size: 9.5pt; }
+th, td { border: 0.5pt solid #000; padding: 3pt 5pt; vertical-align: top; text-align: left; }
+th { background: #d9d9d9; font-weight: bold; }
+tr { break-inside: avoid; }
+
+/* equations, notes, code */
+.eq { position: relative; text-align: center; margin: 8pt 0 10pt; font-family: "Cambria Math", "Times New Roman", serif; font-size: 12pt; }
+.eqn { position: absolute; right: 0; font-family: "Times New Roman", serif; }
+p.note { margin: 6pt 0.3in 10pt; font-size: 11pt; }
+pre { font-family: Consolas, "Courier New", monospace; font-size: 9pt; line-height: 1.35; border: 0.5pt solid #000; padding: 6pt 8pt; white-space: pre-wrap; break-inside: avoid; }
+.pb { break-after: page; }
+
+/* signatures */
+.sig { margin-top: 0.45in; line-height: 1.4; }
+.sigline { width: 2.6in; border-top: 0.5pt solid #000; margin-bottom: 3pt; }
+
+/* table of contents and lists */
+ul.toc { list-style: none; padding: 0; margin: 0; }
+ul.toc li { margin: 0; line-height: 1.5; text-align: left; }
+ul.toc li a { display: flex; align-items: baseline; }
+ul.toc li a .t { order: 1; }
+ul.toc li a .pg { order: 2; flex: 1; border-bottom: 1pt dotted #000; margin: 0 4pt; transform: translateY(-3pt); }
+ul.toc li a::after { order: 3; content: target-counter(attr(href url), page); }
+ul.toc li.l0 a::after { content: target-counter(attr(href url), page, lower-roman); }
+ul.toc li.l0, ul.toc li.l1 { font-weight: bold; margin-top: 5pt; }
+ul.toc li.l2 { padding-left: 0.3in; font-weight: normal; }
+ul.toc li.l3 { padding-left: 0.6in; font-size: 11pt; }
+
+/* references */
+ol.refs { list-style: none; padding-left: 0.45in; counter-reset: ref; }
+ol.refs li { counter-increment: ref; position: relative; text-align: left; margin-bottom: 6pt; line-height: 1.35; }
+ol.refs li::before { content: "[" counter(ref) "]"; position: absolute; left: -0.45in; }
+ul.toc li.lf { font-weight: normal; margin-top: 2pt; }

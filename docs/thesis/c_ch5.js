@@ -69,7 +69,7 @@ exports.ch5 = {
     ['fig', 'states', 'dia/states.png', 'State diagrams: (a) task life cycle, (b) leave request life cycle', 6.2],
 
     ['h2', '5.10 KPI Reports and Performance Score'],
-    ['p', 'Each employee can be assigned a **KPI template** that matches their role. Five templates are provided by default — Telesales, HR hiring, Messaging & leads, Courier follow-up and Manager assessment — and companies can adjust targets and points ({fig:ca-kpis}). For example, the Telesales template asks for daily calls, pickups, orders, upsell and sales, and measures averages and conversion ratios against targets. Employees submit one report per day ({fig:em-kpi}); submitting again on the same date updates it.'],
+    ['p', 'Each employee can be assigned a **KPI template** that matches their role. Five templates are provided by default (Telesales, HR hiring, Messaging & leads, Courier follow-up and Manager assessment), and companies can adjust targets and points ({fig:ca-kpis}). For example, the Telesales template asks for daily calls, pickups, orders, upsell and sales, and measures averages and conversion ratios against targets. Employees submit one report per day ({fig:em-kpi}); submitting again on the same date updates it.'],
     ['fig', 'ca-kpis', 'ui/ca-kpi-settings.png', 'KPI rules: weights, grades and attendance metrics', W],
     ['fig', 'em-kpi', 'ui/em-kpi.png', 'Employee KPI page with daily report form and monthly breakdown', W],
     ['p', 'The monthly KPI report ranks employees by final KPI ({fig:ca-kpi}). Independently, the **Performance** page ({fig:ca-perf}) shows the automatic monthly score with its four factors, defined formally in Section 6.1.'],
@@ -95,12 +95,12 @@ exports.ch5 = {
     ['fig', 'ca-mail', 'ui/ca-email-templates.png', 'E-mail template editor', W],
 
     ['h2', '5.14 User Interface Design System'],
-    ['p', 'To make the interface coherent and calm, a small design system was defined and applied to every page instead of styling each page individually. {tab:ds} lists its elements. Destructive actions such as deleting a company always ask for confirmation in a styled dialog, and success messages appear as unobtrusive toasts.'],
+    ['p', 'To keep the interface consistent, a small design system was defined and applied to every page instead of styling each page individually. {tab:ds} lists its elements. Destructive actions such as deleting a company always ask for confirmation in a styled dialog, and success messages appear as unobtrusive toasts.'],
     ['tab', 'ds', 'Design-system elements', ['Element', 'Decision'], [
       ['Colour', 'One brand colour (deep teal, #267462) for actions and focus; one warm neutral scale for text, borders and surfaces; green, amber and red reserved for status only'],
       ['Typography', 'Inter, 400–700 weights; page titles 20 px semibold, body 14 px; tabular numbers for statistics'],
       ['Layout', 'Fixed light sidebar grouped by task area; sticky header with company name and date; content cards on a neutral background'],
-      ['Components', 'card, stat tile, buttons (primary, secondary, danger, ghost), input, data table, badge, tabs, segmented control, notice — defined once in app.css'],
+      ['Components', 'card, stat tile, buttons (primary, secondary, danger, ghost), input, data table, badge, tabs, segmented control and notice, defined once in app.css'],
       ['Feedback', 'Inline validation messages; toasts for success; confirmation dialogs for destructive actions; empty states with guidance'],
       ['Accessibility', 'Visible focus rings, text contrast above WCAG AA for body text, status shown with text labels and not colour alone'],
     ], [1.3, 5.2]],

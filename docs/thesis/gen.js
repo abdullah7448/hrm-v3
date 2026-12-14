@@ -11,8 +11,8 @@ const content = require('./content');
 const PREVIEW = process.env.PREVIEW_FROM ? Number(process.env.PREVIEW_FROM) : 0;
 
 const FONT = 'Times New Roman';
-const BRAND = '215E51';
-const CONTENT_W = 8666; // A4 width 11906 - 1800 left - 1440 right
+const BRAND = '000000';
+const CONTENT_W = 8306; // A4 width 11906 - 2160 left (binding) - 1440 right
 const IMG = path.join(__dirname, 'img');
 
 // ---------- inline markup: **bold**, *italic*, `code` ----------
@@ -55,7 +55,7 @@ const refs = s => s
 
 // ---------- block renderers ----------
 let listInstance = 0;
-const border = { style: BorderStyle.SINGLE, size: 4, color: 'B9C4C1' };
+const border = { style: BorderStyle.SINGLE, size: 4, color: '000000' };
 const cellBorders = { top: border, bottom: border, left: border, right: border };
 
 function para(text, o = {}) {
@@ -75,10 +75,10 @@ function table(key, caption, headers, rows, widths, o = {}) {
   W[W.length - 1] = CONTENT_W - W.slice(0, -1).reduce((a, b) => a + b, 0);
   const cell = (txt, i, head, shade) => new TableCell({
     borders: cellBorders, width: { size: W[i], type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER,
-    shading: head ? { fill: BRAND, type: ShadingType.CLEAR, color: 'auto' } : (shade ? { fill: 'F2F7F5', type: ShadingType.CLEAR, color: 'auto' } : undefined),
+    shading: head ? { fill: 'D9D9D9', type: ShadingType.CLEAR, color: 'auto' } : undefined,
     margins: { top: 60, bottom: 60, left: 100, right: 100 },
     children: String(txt).split('\n').map(line => new Paragraph({
-      children: runs(refs(line), { size: o.size || 20, color: head ? 'FFFFFF' : undefined, bold: head ? true : undefined }),
+      children: runs(refs(line), { size: o.size || 20, bold: head ? true : undefined }),
       spacing: { after: 0, line: 260 }, alignment: AlignmentType.LEFT,
     })),
   });
@@ -98,7 +98,7 @@ function table(key, caption, headers, rows, widths, o = {}) {
 const imgMeta = {};
 function figure(key, file, caption, widthIn = 6.0) {
   const { width, height, buf, type } = imgMeta[file];
-  const w = Math.round(widthIn * 96), h = Math.round(w * height / width);
+  const w = Math.round(Math.min(widthIn, 5.7) * 96), h = Math.round(w * height / width);
   figList.push([figs[key], caption]);
   return [
     new Paragraph({
@@ -116,24 +116,15 @@ function equation(text, key) {
   });
 }
 function note(title, text) {
-  return new Table({
-    width: { size: CONTENT_W, type: WidthType.DXA }, columnWidths: [CONTENT_W],
-    rows: [new TableRow({ children: [new TableCell({
-      width: { size: CONTENT_W, type: WidthType.DXA },
-      borders: { top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, left: { style: BorderStyle.SINGLE, size: 24, color: '267462' } },
-      shading: { fill: 'F0F9F6', type: ShadingType.CLEAR, color: 'auto' },
-      margins: { top: 100, bottom: 100, left: 180, right: 140 },
-      children: [new Paragraph({ children: [new TextRun({ text: title, bold: true, color: BRAND, size: 22 })], spacing: { after: 40 } }),
-        new Paragraph({ children: runs(refs(text), { size: 22 }), spacing: { after: 0, line: 300 }, alignment: AlignmentType.JUSTIFIED })],
-    })] })],
-  });
+  return new Paragraph({ indent: { left: 400, right: 400 }, spacing: { before: 80, after: 160, line: 320 }, alignment: AlignmentType.JUSTIFIED,
+    children: [new TextRun({ text: title + '. ', bold: true, size: 22 }), ...runs(refs(text), { size: 22 })] });
 }
 function code(lines) {
   return new Table({
     width: { size: CONTENT_W, type: WidthType.DXA }, columnWidths: [CONTENT_W],
     rows: [new TableRow({ children: [new TableCell({
       width: { size: CONTENT_W, type: WidthType.DXA }, borders: cellBorders,
-      shading: { fill: 'F7F6F4', type: ShadingType.CLEAR, color: 'auto' }, margins: { top: 80, bottom: 80, left: 160, right: 120 },
+      margins: { top: 80, bottom: 80, left: 160, right: 120 },
       children: lines.map(l => new Paragraph({ children: [new TextRun({ text: l || ' ', font: 'Consolas', size: 18 })], spacing: { after: 0, line: 250 } })),
     })] })],
   });
@@ -163,14 +154,14 @@ function render(blocks) {
 // ---------- page furniture ----------
 function header(label) {
   return new Header({ children: [new Paragraph({
-    alignment: AlignmentType.RIGHT, border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: '9AA7A3', space: 4 } },
-    children: [new TextRun({ text: label, italics: true, size: 18, color: '5F5B55' })],
+    alignment: AlignmentType.RIGHT, border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: '000000', space: 4 } },
+    children: [new TextRun({ text: label, italics: true, size: 20 })],
   })] });
 }
 function footer() {
   return new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT], size: 20 })] })] });
 }
-const PAGE = { size: { width: 11906, height: 16838 }, margin: { top: 1440, bottom: 1300, left: 1800, right: 1440, header: 700, footer: 600 } };
+const PAGE = { size: { width: 11906, height: 16838 }, margin: { top: 1440, bottom: 1440, left: 2160, right: 1440, header: 720, footer: 600 } };
 
 function centered(text, size, o = {}) {
   return new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: o.before || 0, after: o.after ?? 120, line: o.line || 300 },
@@ -190,13 +181,13 @@ function centered(text, size, o = {}) {
     centered(M.university.toUpperCase(), 28, { bold: true, color: BRAND, before: 200 }),
     centered(M.college, 26, { bold: true, after: 600 }),
     centered('A Project Thesis on', 24, { italics: true, after: 160 }),
-    centered(M.title, 40, { bold: true, color: '1B3F38', after: 160, line: 420 }),
+    centered(M.title.toUpperCase(), 36, { bold: true, after: 160, line: 420 }),
     centered(M.subtitle, 26, { italics: true, after: 900 }),
-    centered('Submitted by', 22, { color: '5F5B55', after: 60 }),
+    centered('Submitted by', 22, { italics: true, after: 60 }),
     centered(M.author, 30, { bold: true, after: 60 }),
     centered(`Registration No.: ${M.reg}`, 22, { after: 40 }),
     centered(`Session: ${M.session}`, 22, { after: 600 }),
-    centered('Supervised by', 22, { color: '5F5B55', after: 60 }),
+    centered('Supervised by', 22, { italics: true, after: 60 }),
     centered(M.supervisor, 26, { bold: true, after: 40 }),
     centered(M.supervisorTitle, 22, { after: 800 }),
     centered('A thesis submitted in partial fulfilment of the requirements for the degree of', 22, { after: 60 }),
@@ -235,8 +226,8 @@ function centered(text, size, o = {}) {
   content.chapters.forEach((ch, i) => {
     if (PREVIEW && i + 1 < PREVIEW) { render(ch.blocks); return; }
     const opener = [
-      new Paragraph({ alignment: AlignmentType.LEFT, spacing: { before: 600, after: 0 }, children: [new TextRun({ text: `CHAPTER ${i + 1}`, bold: true, size: 26, color: '358F79', characterSpacing: 40 })] }),
-      new Paragraph({ heading: HeadingLevel.HEADING_1, border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: BRAND, space: 8 } }, spacing: { before: 60, after: 360 }, children: [new TextRun(`${i + 1}. ${ch.title}`)] }),
+      new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 240, after: 120 }, children: [new TextRun({ text: 'CHAPTER ' + (i + 1), bold: true, size: 28 })] }),
+      new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, spacing: { before: 0, after: 480 }, children: [new TextRun({ text: ch.title.toUpperCase() })] }),
     ];
     sections.push({
       properties: { page: { ...PAGE, pageNumbers: i === 0 ? { start: 1, formatType: NumberFormat.DECIMAL } : { formatType: NumberFormat.DECIMAL } }, type: SectionType.NEXT_PAGE },
@@ -248,7 +239,7 @@ function centered(text, size, o = {}) {
     sections.push({
       properties: { page: { ...PAGE, pageNumbers: { formatType: NumberFormat.DECIMAL } }, type: SectionType.NEXT_PAGE },
       headers: { default: header(ex.title) }, footers: { default: footer() },
-      children: [new Paragraph({ heading: HeadingLevel.HEADING_1, border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: BRAND, space: 8 } }, spacing: { before: 600, after: 360 }, children: [new TextRun(ex.title)] }),
+      children: [new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, spacing: { before: 240, after: 480 }, children: [new TextRun(ex.title.toUpperCase())] }),
         ...(ex.refs ? ex.refs.map((r, i) => new Paragraph({ children: [new TextRun(`[${i + 1}]\t`), ...runs(r)], tabStops: [{ type: TabStopType.LEFT, position: 560 }], indent: { left: 560, hanging: 560 }, spacing: { after: 120, line: 300 }, alignment: AlignmentType.LEFT })) : render(ex.blocks))],
     });
   }
@@ -259,11 +250,11 @@ function centered(text, size, o = {}) {
     styles: {
       default: { document: { run: { font: FONT, size: 24 }, paragraph: { spacing: { after: 160, line: 360 } } } },
       paragraphStyles: [
-        { id: 'Heading1', name: 'Heading 1', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: FONT, size: 36, bold: true, color: '1B3F38' }, paragraph: { spacing: { before: 240, after: 240 }, keepNext: true, outlineLevel: 0 } },
-        { id: 'Heading2', name: 'Heading 2', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: FONT, size: 28, bold: true, color: BRAND }, paragraph: { spacing: { before: 320, after: 140 }, keepNext: true, outlineLevel: 1 } },
-        { id: 'Heading3', name: 'Heading 3', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: FONT, size: 25, bold: true, italics: true, color: '1E4C43' }, paragraph: { spacing: { before: 220, after: 100 }, keepNext: true, outlineLevel: 2 } },
-        { id: 'FigureCaption', name: 'Figure Caption', basedOn: 'Normal', next: 'Normal', run: { font: FONT, size: 21, color: '3A3834' }, paragraph: { alignment: AlignmentType.CENTER, spacing: { before: 40, after: 240, line: 276 } } },
-        { id: 'TableCaption', name: 'Table Caption', basedOn: 'Normal', next: 'Normal', run: { font: FONT, size: 21, color: '3A3834' }, paragraph: { alignment: AlignmentType.CENTER, spacing: { before: 200, after: 100, line: 276 }, keepNext: true } },
+        { id: 'Heading1', name: 'Heading 1', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: FONT, size: 32, bold: true }, paragraph: { spacing: { before: 240, after: 240 }, keepNext: true, outlineLevel: 0 } },
+        { id: 'Heading2', name: 'Heading 2', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: FONT, size: 28, bold: true }, paragraph: { spacing: { before: 320, after: 140 }, keepNext: true, outlineLevel: 1 } },
+        { id: 'Heading3', name: 'Heading 3', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: FONT, size: 24, bold: true }, paragraph: { spacing: { before: 220, after: 100 }, keepNext: true, outlineLevel: 2 } },
+        { id: 'FigureCaption', name: 'Figure Caption', basedOn: 'Normal', next: 'Normal', run: { font: FONT, size: 22 }, paragraph: { alignment: AlignmentType.CENTER, spacing: { before: 40, after: 240, line: 276 } } },
+        { id: 'TableCaption', name: 'Table Caption', basedOn: 'Normal', next: 'Normal', run: { font: FONT, size: 22 }, paragraph: { alignment: AlignmentType.CENTER, spacing: { before: 200, after: 100, line: 276 }, keepNext: true } },
       ],
     },
     numbering: { config: [

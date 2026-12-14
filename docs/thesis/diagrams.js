@@ -152,7 +152,7 @@ function starER(hub, left, right, o = {}) {
     s += arrow([[770, 445], [830, 445]]);
     // models
     s += box(70, 560, 1460, 120, null, { fill: '#fff' });
-    s += text(W / 2, 582, 'Eloquent models (22) — every tenant-owned query is constrained by company_id', { size: 15, weight: 700 });
+    s += text(W / 2, 582, 'Eloquent models (22): every tenant-owned query is constrained by company_id', { size: 15, weight: 700 });
     const mdl = ['Company', 'User', 'Department', 'Position', 'Shift', 'Attendance', 'Leave', 'Task', 'WorkUpdate', 'KpiTemplate', 'KpiDailyReport', 'KpiMonthlyReview', 'Payroll', 'Candidate', 'BiometricDevice', 'BiometricLog'];
     mdl.forEach((t, i) => { const cx = 90 + (i % 8) * 178, cy = 604 + Math.floor(i / 8) * 36; s += box(cx, cy, 168, 28, t, { fill: C.b50, stroke: C.b200, size: 12, r: 5, sw: 1 }); });
     s += arrow([[420, 530], [420, 560]]) + arrow([[1180, 530], [1180, 560]]);
@@ -284,7 +284,7 @@ function starER(hub, left, right, o = {}) {
     const W = 1600, H = 1090; let s = '';
     const actor = (x, y, name) => `<circle cx="${x}" cy="${y - 38}" r="14" fill="none" stroke="${C.ink}" stroke-width="2"/>` + line([[x, y - 24], [x, y + 12]], { color: C.ink, sw: 2 }) + line([[x - 20, y - 10], [x + 20, y - 10]], { color: C.ink, sw: 2 }) + line([[x, y + 12], [x - 16, y + 40]], { color: C.ink, sw: 2 }) + line([[x, y + 12], [x + 16, y + 40]], { color: C.ink, sw: 2 }) + text(x, y + 62, name, { size: 15, weight: 700 });
     const uc = (cx, cy, t) => `<ellipse cx="${cx}" cy="${cy}" rx="165" ry="24" fill="${C.b50}" stroke="${C.b600}" stroke-width="1.4"/>` + text(cx, cy, t, { size: 13.5 });
-    s += `<rect x="330" y="20" width="940" height="1050" rx="14" fill="#fff" stroke="${C.gray200}" stroke-width="2"/>` + text(800, 46, 'BluHRM — multi-tenant HRM (system boundary)', { size: 16, weight: 700, fill: C.b800 });
+    s += `<rect x="330" y="20" width="940" height="1050" rx="14" fill="#fff" stroke="${C.gray200}" stroke-width="2"/>` + text(800, 46, 'BluHRM multi-tenant HRM (system boundary)', { size: 16, weight: 700, fill: C.b800 });
     const L = 580, R = 1030, st = 56;
     const sa = ['Create / edit / suspend companies', 'Enter a company workspace', 'Branding & system settings', 'Review unassigned biometric logs'];
     const ca = ['Manage employees & documents', 'Departments, positions, shifts', 'Monitor daily attendance', 'Approve leave & late reasons', 'Assign and review tasks', 'KPI targets & monthly review', 'Generate payslips', 'Screen & approve candidates', 'Register biometric devices'];
@@ -336,7 +336,7 @@ function starER(hub, left, right, o = {}) {
     s += box(X - BW / 2, 220, BW, 60, ['Bridge POSTs records to', '/api/biometric/punch'], { size: 14 });
     s += arrow([[X, 280], [X, 320]]);
     s += diamond(X, 375, 300, 110, ['Shared secret', 'valid?']);
-    s += arrow([[X + 150, 375], [1000, 375]], { label: 'No' }); s += box(1000, 345, 300, 60, '401 — request rejected', { fill: C.red50, stroke: C.red, color: C.red, size: 14 });
+    s += arrow([[X + 150, 375], [1000, 375]], { label: 'No' }); s += box(1000, 345, 300, 60, 'Reject request (401)', { fill: C.red50, stroke: C.red, color: C.red, size: 14 });
     s += arrow([[X, 430], [X, 470]], { label: 'Yes', at: [X + 28, 450] });
     s += box(X - BW / 2, 470, BW, 60, ['Find device by cloud_id / serial', 'mark online, update last_seen_at'], { size: 14 });
     s += arrow([[X, 530], [X, 570]]);
@@ -380,7 +380,7 @@ function starER(hub, left, right, o = {}) {
       s += text(x + w / 2 + 4, y + 28, `${n}. ${a}`, { size: 15, weight: 700, fill: i === 6 ? '#fff' : C.ink });
       s += text(x + w / 2 + 4, y + 58, b, { size: 12, fill: i === 6 ? C.b100 : C.muted });
     });
-    s += text(W / 2, 30, 'Public candidate funnel — each step requires the session created at step 2; POSTs are rate-limited per IP', { size: 14.5, weight: 600, fill: C.b800 });
+    s += text(W / 2, 30, 'Public candidate funnel: each step requires the session created at step 2, and POSTs are rate-limited per IP', { size: 14.5, weight: 600, fill: C.b800 });
     s += box(1250, 230, 300, 70, ['Company Admin opens', 'Job applications'], { fill: '#fff' });
     s += arrow([[1400, 160], [1400, 230]]);
     s += diamond(1400, 380, 280, 110, ['Review answers', '& documents']);

@@ -44,7 +44,7 @@ async function save(name, c) {
     .filter(r => r.total !== null).sort((a, b) => b.total - a.total);
   await save('chart-scores', hbar({
     rows: sc.map(r => ({ label: r.name, value: r.total, text: `${r.total}  ·  ${r.grade}` })),
-    max: 100, title: 'Monthly performance score — Grow Wave, November 2026',
+    max: 100, title: 'Monthly performance score, Grow Wave, November 2026',
     sub: 'Computed by PerformanceScoreService from seeded tasks, attendance, daily updates and review ratings',
     refs: [[60, 'Average ≥ 60'], [75, 'Good ≥ 75'], [90, 'Excellent ≥ 90']], labelW: 220, W: 1400,
   }));
@@ -58,5 +58,5 @@ async function save(name, c) {
   }, null);
   const rows = Object.entries(suites).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ label: k.replace('Auth\\', 'Auth / '), value: v }));
   const total = rows.reduce((t, r) => t + r.value, 0);
-  await save('chart-tests', hbar({ rows, max: 12, title: `Automated test cases per suite — ${total} passed, 0 failed`, sub: 'PHPUnit feature and unit suites, MySQL test database, 357 assertions', labelW: 300, W: 1400 }));
+  await save('chart-tests', hbar({ rows, max: 12, title: `Automated test cases per suite (${total} passed, 0 failed)`, sub: 'PHPUnit feature and unit suites, MySQL test database, 357 assertions', labelW: 300, W: 1400 }));
 })();
