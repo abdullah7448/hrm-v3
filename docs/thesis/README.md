@@ -4,6 +4,8 @@
   22 tables, references and appendices; roman page numbers for front matter, arabic from Chapter 1).
 - `BluHRM_Thesis.docx`: the same content as an editable Word file. Accept Word's prompt to update fields
   so the Table of Contents, List of Figures and List of Tables get their page numbers.
+- `BluHRM_Presentation.pptx`: the 25-slide defence presentation (16:9, black and white), built from the
+  thesis content, with speaker notes on every slide.
 
 ## Regenerating
 
@@ -14,6 +16,7 @@ npm run diagrams      # architecture, ER, flowcharts, state diagrams, charts -> 
 npm run screenshots   # needs the app on http://127.0.0.1:8000 and these env vars:
                       # ADMIN_EMAIL, ADMIN_PASSWORD, EMPLOYEE_EMAIL, EMPLOYEE_PASSWORD
 npm run build         # writes BluHRM_Thesis.docx
+npm run slides        # writes BluHRM_Presentation.pptx (add -- --preview for PNG previews in build/slides)
 npm run pdf           # writes BluHRM_Thesis.pdf (Paged.js + system Chrome, style in thesis.css)
 ```
 
