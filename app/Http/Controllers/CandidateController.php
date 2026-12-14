@@ -7,7 +7,6 @@ use App\Models\ApplicationReferralLink;
 use App\Models\Candidate;
 use App\Models\Question;
 use App\Models\User;
-use App\Services\EmployeeWebAppSyncService;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
@@ -51,62 +50,12 @@ class CandidateController extends Controller
             abort(403);
         }
 
-        // 1. Candidate-er status update kora
-        $candidate->update(['status' => 'Approved']);
-
-        // 🟢 Unique Random EMP ID ebong Tipsoi Identifier toiri kora
-        do {
-            $randomNumber = rand(100000, 999999);
-            $randomEmpId = 'EMP-' . $randomNumber;
-            $randomTipsoiId = (string) $randomNumber; // Tipsoi machine/API-er jonno unique random number
-        } while (
-            User::where('emp_id', $randomEmpId)
-                ->orWhere('tipsoi_identifier', $randomTipsoiId)
-                ->exists()
-        );
-
-        // 2. Notun Employee account toiri kora (Users table-e)
-        $employee = User::firstOrCreate(
-            ['email' => $candidate->email], // Email check korbe age theke ache kina
-            [
-                'name'              => $candidate->name,
-                'company_id'        => $companyId,
-                'phone'             => $candidate->phone,
-                'emp_id'            => $randomEmpId,
-                'tipsoi_identifier' => $randomTipsoiId,
-                'designation'       => $candidate->position ?? 'Employee',
-                'shift_type'        => 'morning',
-                'resume_path'       => $candidate->resume_path,
-                'nid_path'          => $candidate->nid_path,
-                'certificate_path'  => $candidate->certificate_path,
-                'password'          => Hash::make('password123'), // Default password
-                'is_active'         => true,
-            ]
-        );
-
-        // Jodi user age thekei thake kintu tar tipsoi_identifier ba emp_id faka thake, tahole random ID bosiye dewa hobe
-        $updateNeeded = [];
-        if (empty($employee->emp_id)) {
-            $updateNeeded['emp_id'] = $randomEmpId;
-        }
-        if (empty($employee->tipsoi_identifier)) {
-            $updateNeeded['tipsoi_identifier'] = $randomTipsoiId;
-        }
-        if (empty($employee->designation) && $candidate->position) {
-            $updateNeeded['designation'] = $candidate->position;
-        }
-        if (!empty($updateNeeded)) {
-            $employee->update($updateNeeded);
-        }
-
-        // 3. Take Employee role diye dewa
-        $employee->assignRole('Employee');
-
-        $syncService = app(EmployeeWebAppSyncService::class);
-        if ($employee->wasRecentlyCreated) {
-            $syncService->syncEmployeeCreated($employee->fresh(), 'password123');
-        } else {
-            $syncService->syncEmployeeUpdated($employee->fresh(), [], 'password123');
+        // 1-3. Create a NEW employee account with a random temporary password.
+        // Refuses when the email already belongs to any account (prevents account takeover).
+        try {
+            [$employee, $temporaryPassword] = app(\App\Services\CandidateApprovalService::class)->approve($candidate, $companyId);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
         }
 
         // 🟢 4. Tipsoi API Sync (Jate machine-eo sathe sathe sync hoye jay)
@@ -135,7 +84,7 @@ class CandidateController extends Controller
             Log::error("Tipsoi API Candidate Approve Exception: " . $e->getMessage());
         }
 
-        return redirect()->back()->with('success', "Candidate approved as Employee (Tipsoi ID: {$employee->tipsoi_identifier})!");
+        return redirect()->back()->with('success', "Candidate approved as Employee (Tipsoi ID: {$employee->tipsoi_identifier}). Login: {$employee->email} / temporary password: {$temporaryPassword} — share it privately and ask them to change it.");
     }
 
     // ==========================================
@@ -149,8 +98,9 @@ class CandidateController extends Controller
             abort(403);
         }
 
+        // "Approved" is only reachable through approve(), which actually creates the employee.
         $request->validate([
-            'status' => 'required|string'
+            'status' => 'required|string|in:Applied,Pending,Call for Interview,Hold,Rejected'
         ]);
 
         $candidate->update(['status' => $request->status]);

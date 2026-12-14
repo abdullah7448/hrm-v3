@@ -45,18 +45,6 @@
                     <h3 class="text-3xl font-black text-gray-800">{{ $page.props.adminStats.total_companies }}</h3>
                 </Link>
 
-                <!-- Super Admin Only: Web Applications (Shows ONLY in Global Mode) -->
-                <Link v-if="$page.props.adminStats.is_global_mode" :href="route('web-applications.index')" class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md hover:border-indigo-200 transition block">
-                    <div class="w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path></svg>
-                    </div>
-                    <p class="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Web Apps</p>
-                    <div class="flex items-baseline gap-2">
-                        <h3 class="text-3xl font-black text-indigo-600">{{ $page.props.adminStats.total_web_applications ?? 0 }}</h3>
-                        <span class="text-xs font-semibold text-gray-400">{{ $page.props.adminStats.active_web_applications ?? 0 }} active</span>
-                    </div>
-                </Link>
-
                 <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition">
                     <div class="w-10 h-10 rounded-full bg-gray-50 text-gray-600 flex items-center justify-center mb-3">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
@@ -103,87 +91,6 @@
                     </div>
                     <p class="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Candidates</p>
                     <h3 class="text-3xl font-black text-purple-600">{{ $page.props.adminStats.pending_candidates }}</h3>
-                </div>
-            </div>
-
-            <!-- API Token Management Section -->
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mt-8">
-                <div class="px-6 py-5 border-b border-gray-100 flex justify-between items-center bg-gray-50">
-                    <h3 class="font-black text-gray-800 flex items-center gap-2">
-                        <svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
-                        Developer API & Bot Automation Keys
-                    </h3>
-                </div>
-
-                <div class="p-6">
-                    <!-- New Token Result Alert -->
-                    <div v-if="$page.props.flash_token" class="bg-green-50 border-l-4 border-green-500 p-4 mb-6 rounded">
-                        <div class="flex">
-                            <div class="flex-shrink-0">
-                                <svg class="h-5 w-5 text-green-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
-                            </div>
-                            <div class="ml-3">
-                                <p class="text-sm text-green-700 font-bold">Successfully generated new API Token!</p>
-                                <p class="text-lg font-mono text-gray-900 mt-2 bg-white p-2 border rounded select-all">{{ $page.props.flash_token }}</p>
-                                <p class="text-xs text-red-600 font-bold mt-2">⚠️ Please copy this token now. For your security, it won't be shown again.</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                        <!-- Generate Form -->
-                        <div class="lg:col-span-1 bg-gray-50 p-5 rounded-lg border border-gray-100">
-                            <h4 class="font-bold text-gray-700 mb-4 text-sm">Generate New Token</h4>
-                            <form @submit.prevent="generateToken">
-                                <div class="mb-4">
-                                    <label class="block text-xs font-bold text-gray-600 mb-1">Token Name (e.g. n8n Bot, Telegram)</label>
-                                    <input v-model="tokenForm.token_name" type="text" class="w-full text-sm border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500" required placeholder="My Bot">
-                                </div>
-                                <div class="mb-4">
-                                    <label class="block text-xs font-bold text-gray-600 mb-1">Access Level</label>
-                                    <select v-model="tokenForm.access_type" class="w-full text-sm border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500">
-                                        <option value="read-only">Read Only (Safe - Only fetch data)</option>
-                                        <option value="full-access">Full Access (Can modify data)</option>
-                                    </select>
-                                </div>
-                                <button type="submit" :disabled="tokenForm.processing" class="w-full bg-indigo-600 text-white font-bold text-sm px-4 py-2 rounded-md hover:bg-indigo-700 transition disabled:opacity-50">
-                                    Generate Token
-                                </button>
-                            </form>
-                        </div>
-
-                        <!-- Token List -->
-                        <div class="lg:col-span-2">
-                            <div class="overflow-x-auto border border-gray-100 rounded-lg">
-                                <table class="w-full text-left border-collapse text-sm">
-                                    <thead class="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-100">
-                                        <tr>
-                                            <th class="p-3 font-semibold">Name</th>
-                                            <th class="p-3 font-semibold">Abilities</th>
-                                            <th class="p-3 font-semibold">Created</th>
-                                            <th class="p-3 font-semibold text-right">Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-gray-100">
-                                        <tr v-for="token in $page.props.adminStats?.api_tokens" :key="token.id" class="hover:bg-gray-50">
-                                            <td class="p-3 font-bold text-gray-800">{{ token.name }}</td>
-                                            <td class="p-3">
-                                                <span v-if="token.abilities.includes('*')" class="bg-red-100 text-red-700 px-2 py-1 rounded text-xs font-bold">Full Access</span>
-                                                <span v-else class="bg-blue-100 text-blue-700 px-2 py-1 rounded text-xs font-bold">Read Only</span>
-                                            </td>
-                                            <td class="p-3 text-gray-500">{{ token.created_at }}</td>
-                                            <td class="p-3 text-right">
-                                                <button @click="revokeToken(token.id)" class="text-red-500 hover:text-red-700 font-bold text-xs uppercase tracking-wider bg-red-50 hover:bg-red-100 px-3 py-1 rounded">Revoke</button>
-                                            </td>
-                                        </tr>
-                                        <tr v-if="!$page.props.adminStats?.api_tokens?.length">
-                                            <td colspan="4" class="p-6 text-center text-gray-400">No API tokens generated yet.</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -661,41 +568,12 @@
 
 <script setup>
 import AdminLayout from '@/Layouts/AdminLayout.vue';
-import { usePage, Link, router, useForm } from '@inertiajs/vue3';
+import { usePage, Link, router } from '@inertiajs/vue3';
 import { computed, ref, onMounted, onUnmounted } from 'vue';
-import { swalConfirm, swalSuccess } from '@/utils/swal';
+import { swalSuccess } from '@/utils/swal';
 import { formatTime12h } from '@/utils/time';
 
 const page = usePage();
-
-// ==========================================
-// Admin Token Generation Logic
-// ==========================================
-const tokenForm = useForm({
-    token_name: '',
-    access_type: 'read-only'
-});
-
-const generateToken = () => {
-    tokenForm.post('/api-tokens/generate', {
-        preserveScroll: true,
-        onSuccess: () => tokenForm.reset(),
-    });
-};
-
-const revokeToken = async (id) => {
-    const confirmed = await swalConfirm({
-        title: 'Revoke API Token?',
-        text: 'Are you sure you want to revoke this API Token? It will stop working immediately.',
-        confirmButtonText: 'Yes, Revoke',
-        confirmButtonColor: '#dc2626',
-    });
-    if (confirmed) {
-        router.delete('/api-tokens/' + id + '/revoke', {
-            preserveScroll: true
-        });
-    }
-};
 
 // ==========================================
 // 🟢 FIXED: Strict Role checking (Admins first)
@@ -730,7 +608,6 @@ onMounted(() => {
     attendanceSyncTimer = setInterval(() => {
         if (document.hidden || showLateModal.value) return;
         if (isAdmin()) {
-            if (tokenForm.token_name.trim() !== '') return;
             router.reload({
                 only: ['adminStats'],
                 preserveScroll: true,

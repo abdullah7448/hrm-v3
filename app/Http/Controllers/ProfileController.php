@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
-use App\Services\EmployeeWebAppSyncService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -59,10 +58,6 @@ class ProfileController extends Controller
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         $user = $request->user();
-        $previous = [
-            'email' => $user->email,
-            'emp_id' => $user->emp_id,
-        ];
 
         $user->fill($request->validated());
 
@@ -71,8 +66,6 @@ class ProfileController extends Controller
         }
 
         $user->save();
-
-        app(EmployeeWebAppSyncService::class)->syncEmployeeUpdated($user->fresh(), $previous);
 
         return Redirect::route('profile.edit');
     }
@@ -92,11 +85,6 @@ class ProfileController extends Controller
         $request->user()->update([
             'password' => Hash::make($validated['password']),
         ]);
-
-        app(EmployeeWebAppSyncService::class)->syncUserPasswordUpdated(
-            $request->user()->fresh(),
-            $validated['password']
-        );
 
         return back()->with('success', 'Password updated successfully!');
     }

@@ -26,12 +26,14 @@ class DepartmentController extends Controller
     // ২. Create new Department / Sub-department
     public function store(Request $request)
     {
+        $companyId = $this->getActiveCompanyId(); // 🟢 Fixed
+        abort_if(! $companyId, 403, 'Select a company to manage first.');
+
         $request->validate([
             'name' => 'required|string|max:255',
-            'parent_id' => 'nullable|exists:departments,id' 
+            // parent must belong to the same company
+            'parent_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('departments', 'id')->where('company_id', $companyId)],
         ]);
-        
-        $companyId = $this->getActiveCompanyId(); // 🟢 Fixed
 
         Department::create([
             'name' => $request->name,

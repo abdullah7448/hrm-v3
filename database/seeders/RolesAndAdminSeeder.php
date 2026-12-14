@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Hash;
 
 class RolesAndAdminSeeder extends Seeder
 {
+    use Concerns\SeedPassword;
+
     public function run(): void
     {
 
@@ -21,7 +23,7 @@ class RolesAndAdminSeeder extends Seeder
             'email' => 'admin@whexsoft.com'
         ], [
             'name' => 'Super Admin',
-            'password' => Hash::make('password123'),
+            'password' => Hash::make(self::seedPassword($this)),
             'is_active' => true,
         ]);
 

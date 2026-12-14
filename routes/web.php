@@ -3,7 +3,6 @@
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\SystemSettingController;
-use App\Http\Controllers\WebApplicationController;
 use App\Http\Controllers\CandidateController;
 use App\Http\Controllers\CandidateFunnelController;
 use Illuminate\Foundation\Application;
@@ -42,23 +41,7 @@ Route::prefix('companies')->middleware(['auth', 'verified', 'role:Super Admin'])
     
     Route::get('/{company}/edit', [CompanyController::class, 'edit'])->name('edit');
     Route::put('/{company}', [CompanyController::class, 'update'])->name('update');
-    Route::post('/{company}/sync-web-apps', [CompanyController::class, 'syncWebApps'])->name('sync-web-apps');
     Route::delete('/{company}', [CompanyController::class, 'destroy'])->name('destroy');
-});
-
-// Super Admin: External Web Applications Registry & Sync Management
-Route::prefix('web-applications')->middleware(['auth', 'verified', 'role:Super Admin'])->name('web-applications.')->group(function () {
-    Route::get('/', [WebApplicationController::class, 'index'])->name('index');
-    Route::get('/create', [WebApplicationController::class, 'create'])->name('create');
-    Route::post('/', [WebApplicationController::class, 'store'])->name('store');
-    Route::get('/{webApplication}/edit', [WebApplicationController::class, 'edit'])->name('edit');
-    Route::put('/{webApplication}', [WebApplicationController::class, 'update'])->name('update');
-    Route::delete('/{webApplication}', [WebApplicationController::class, 'destroy'])->name('destroy');
-    Route::post('/{webApplication}/toggle-status', [WebApplicationController::class, 'toggleStatus'])->name('toggle-status');
-    Route::post('/{webApplication}/test', [WebApplicationController::class, 'testConnection'])->name('test');
-    Route::post('/{webApplication}/sync-all', [WebApplicationController::class, 'syncAll'])->name('sync-all');
-    Route::get('/{webApplication}/logs', [WebApplicationController::class, 'logs'])->name('logs');
-    Route::post('/logs/{log}/retry', [WebApplicationController::class, 'retryLog'])->name('logs.retry');
 });
 
 // Super Admin: System Settings (Logo & Branding)
@@ -81,7 +64,6 @@ Route::middleware(['auth', 'verified', 'role:Company Admin|Super Admin'])->group
     Route::get('/employees', [\App\Http\Controllers\EmployeeController::class, 'index'])->name('employees.index');
     Route::get('/employees/fired', [\App\Http\Controllers\EmployeeController::class, 'fired'])->name('employees.fired');
     Route::get('/employees/resigned', [\App\Http\Controllers\EmployeeController::class, 'resigned'])->name('employees.resigned');
-    Route::post('/employees/sync-web-apps', [\App\Http\Controllers\EmployeeController::class, 'syncToWebApps'])->name('employees.sync-web-apps');
     Route::get('/employees/create', [\App\Http\Controllers\EmployeeController::class, 'create'])->name('employees.create'); // Create Page (অবশ্যই {id} এর উপরে থাকবে)
     Route::post('/employees', [\App\Http\Controllers\EmployeeController::class, 'store'])->name('employees.store'); // Store Data
     Route::post('/employees/{id}/upload-iq-pdf', [\App\Http\Controllers\EmployeeController::class, 'uploadIqPdf'])->name('employees.upload-iq-pdf');
@@ -158,14 +140,8 @@ Route::middleware(['auth', 'verified', 'role:Company Admin|Super Admin'])->group
         Route::post('/logs/{log}/reprocess', [BiometricController::class, 'reprocessLog'])->name('logs.reprocess');
         Route::delete('/logs/{log}', [BiometricController::class, 'destroyLog'])->name('logs.destroy');
         Route::delete('/logs', [BiometricController::class, 'clearLogs'])->name('logs.clear');
-        Route::post('/telegram/settings', [BiometricController::class, 'updateTelegramSettings'])->name('telegram.settings');
-        Route::post('/telegram/detect-chats', [BiometricController::class, 'detectTelegramChats'])->name('telegram.detect-chats');
-        Route::post('/telegram/test', [BiometricController::class, 'testTelegram'])->name('telegram.test');
     });
  
-    // API Token Management Routes (ড্যাশবোর্ড থেকে টোকেন বানানো ও ডিলিট করার জন্য)
-    Route::post('/api-tokens/generate', [\App\Http\Controllers\DashboardController::class, 'generateApiToken'])->name('api-tokens.generate');
-    Route::delete('/api-tokens/{id}/revoke', [\App\Http\Controllers\DashboardController::class, 'revokeApiToken'])->name('api-tokens.revoke');
 
 });
 
@@ -183,7 +159,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/attendance/check-in', [AttendanceController::class, 'checkIn'])->name('attendance.check-in');
     Route::post('/attendance/check-out', [AttendanceController::class, 'checkOut'])->name('attendance.check-out');
     Route::post('/attendance/{id}/update-reason', [AttendanceController::class, 'updateLateReason'])->name('attendance.update-reason');
-    Route::post('/attendance/auto-sync-tipsoi', [AttendanceController::class, 'autoSyncTipsoi'])->name('attendance.auto-sync-tipsoi');
+    Route::post('/attendance/auto-sync-tipsoi', [AttendanceController::class, 'autoSyncTipsoi'])->middleware('throttle:10,1')->name('attendance.auto-sync-tipsoi');
     Route::get('/my-attendance', [AttendanceController::class, 'myAttendance'])->name('my-attendance');
 
     // My Tasks, Work Updates & Monthly Score (own account only)
@@ -198,7 +174,11 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/my-kpi/reports', [\App\Http\Controllers\KpiController::class, 'storeReport'])->name('my-kpi.reports.store');
     Route::delete('/my-kpi/reports/{report}', [\App\Http\Controllers\KpiController::class, 'destroyReport'])->name('my-kpi.reports.destroy');
 
-    Route::get('/leaves', [LeaveController::class, 'index'])->name('leaves.index'); 
+    // Private personal documents (served only to the owner, their company admin or Super Admin)
+    Route::get('/documents/employees/{user}/{field}', [\App\Http\Controllers\DocumentController::class, 'employee'])->name('documents.employee');
+    Route::get('/documents/candidates/{candidate}/{field}', [\App\Http\Controllers\DocumentController::class, 'candidate'])->name('documents.candidate');
+
+    Route::get('/leaves', [LeaveController::class, 'index'])->name('leaves.index');
     Route::post('/leaves', [LeaveController::class, 'store'])->name('leaves.store');
 });
 
@@ -206,22 +186,23 @@ Route::middleware(['auth'])->group(function () {
 // ==========================================
 // 4. Candidate Funnel Routes (Public)
 // ==========================================
+// Public POSTs are rate limited per IP (limits defined in AppServiceProvider).
 Route::get('/apply/iq', [CandidateFunnelController::class, 'showIQ'])->name('candidate.iq');
-Route::post('/apply/iq/process', [CandidateFunnelController::class, 'processIQ'])->name('candidate.process_iq');
+Route::post('/apply/iq/process', [CandidateFunnelController::class, 'processIQ'])->middleware('throttle:funnel')->name('candidate.process_iq');
 
 Route::get('/apply/departmental', [CandidateFunnelController::class, 'showDepartmental'])->name('candidate.departmental');
-Route::post('/apply/departmental/process', [CandidateFunnelController::class, 'processDepartmental'])->name('candidate.process_departmental');
+Route::post('/apply/departmental/process', [CandidateFunnelController::class, 'processDepartmental'])->middleware('throttle:funnel')->name('candidate.process_departmental');
 
 Route::get('/apply/documents', [CandidateFunnelController::class, 'showDocuments'])->name('candidate.documents');
-Route::post('/apply/documents/process', [CandidateFunnelController::class, 'processDocuments'])->name('candidate.process_documents');
+Route::post('/apply/documents/process', [CandidateFunnelController::class, 'processDocuments'])->middleware('throttle:funnel')->name('candidate.process_documents');
 
 Route::get('/apply/rules', [CandidateFunnelController::class, 'showRules'])->name('candidate.rules');
-Route::post('/apply/rules/process', [CandidateFunnelController::class, 'processRules'])->name('candidate.process_rules');
+Route::post('/apply/rules/process', [CandidateFunnelController::class, 'processRules'])->middleware('throttle:funnel')->name('candidate.process_rules');
 
 Route::get('/apply/success', [CandidateFunnelController::class, 'success'])->name('candidate.success');
 
 Route::get('/apply/{company_name}/{ref?}', [CandidateFunnelController::class, 'showRegister'])->name('candidate.apply.show');
-Route::post('/apply/{company_name}/{ref?}', [CandidateFunnelController::class, 'processRegister'])->name('candidate.apply.process');
+Route::post('/apply/{company_name}/{ref?}', [CandidateFunnelController::class, 'processRegister'])->middleware('throttle:funnel-register')->name('candidate.apply.process');
 
 Route::get('/apply-reset/{company_name}', function ($company_name) {
     session()->forget('candidate_id');

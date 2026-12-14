@@ -6,20 +6,24 @@ use App\Models\EmailTemplate;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
+/**
+ * Each company edits only its own template. A Super Admin who is not managing a company
+ * edits the platform default that companies without their own template fall back to.
+ */
 class EmailTemplateController extends Controller
 {
     public function index()
     {
-        $template = EmailTemplate::firstOrCreate(
-            ['key' => 'employee_mail'],
-            [
-                'subject' => 'Important Notice',
-                'body' => "Hello {name},\n\nThis is a notification from the HR team.\n\nBest regards.",
-            ]
-        );
+        $companyId = $this->editableCompanyId();
+
+        $template = EmailTemplate::forCompany($companyId) ?? new EmailTemplate([
+            'key' => 'employee_mail',
+            'subject' => EmailTemplate::DEFAULT_SUBJECT,
+            'body' => EmailTemplate::DEFAULT_BODY,
+        ]);
 
         return Inertia::render('Admin/EmailTemplates/Index', [
-            'template' => $template,
+            'template' => $template->only(['key', 'subject', 'body']),
         ]);
     }
 
@@ -27,14 +31,24 @@ class EmailTemplateController extends Controller
     {
         $validated = $request->validate([
             'subject' => 'required|string|max:255',
-            'body' => 'required|string',
+            'body' => 'required|string|max:20000',
         ]);
 
         EmailTemplate::updateOrCreate(
-            ['key' => 'employee_mail'],
+            ['company_id' => $this->editableCompanyId(), 'key' => 'employee_mail'],
             $validated
         );
 
         return redirect()->back()->with('success', 'Email template updated successfully!');
+    }
+
+    private function editableCompanyId(): ?int
+    {
+        $companyId = $this->getActiveCompanyId();
+
+        // Only a Super Admin may work on the platform-wide default (company_id = NULL).
+        abort_if(! $companyId && ! auth()->user()->hasRole('Super Admin'), 403);
+
+        return $companyId;
     }
 }

@@ -110,8 +110,8 @@
 
             
                <!-- Tipsoi Device Information -->
-                <div class="col-span-1 md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 border-t pt-4 bg-gray-50 p-4 rounded">
-                    <h3 class="col-span-1 md:col-span-3 text-md font-bold text-gray-700">Attendance Device & Telegram Details</h3>
+                <div class="col-span-1 md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 border-t pt-4 bg-gray-50 p-4 rounded">
+                    <h3 class="col-span-1 md:col-span-2 text-md font-bold text-gray-700">Attendance Device Details</h3>
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Tipsoi Identifier / Biometric Enroll ID</label>
                         <input type="text" v-model="form.tipsoi_identifier" placeholder="e.g. 1 or 101 (Device Enroll ID)" class="mt-1 w-full border border-gray-300 rounded p-2 bg-white text-gray-900 focus:ring-amber-500 focus:border-amber-500" />
@@ -120,11 +120,6 @@
                     <div>
                         <label class="block text-sm font-medium text-gray-700">RFID Card Number</label>
                         <input type="text" v-model="form.rfid" class="mt-1 w-full border border-gray-300 rounded p-2 bg-white focus:ring-amber-500 focus:border-amber-500" />
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700">Telegram Username / ID</label>
-                        <input type="text" v-model="form.telegram_id" placeholder="e.g. @username or 123456789" class="mt-1 w-full border border-gray-300 rounded p-2 bg-white focus:ring-amber-500 focus:border-amber-500" />
-                        <div v-if="form.errors.telegram_id" class="text-red-500 text-xs mt-1">{{ form.errors.telegram_id }}</div>
                     </div>
                 </div>
 
@@ -156,7 +151,7 @@
                         <div v-if="form.errors.deed_paper" class="text-red-500 text-sm">{{ form.errors.deed_paper }}</div>
                         
                         <!-- Edit page er jonno jodi already deed paper thake -->
-                        <a v-if="employee?.deed_paper_path" :href="`/storage/${employee.deed_paper_path}`" target="_blank" class="text-blue-500 text-sm mt-1 block">View Current Deed Paper</a>
+                        <a v-if="employee?.deed_paper_path" :href="route('documents.employee', [employee.id, 'deed_paper'])" target="_blank" class="text-blue-500 text-sm mt-1 block">View Current Deed Paper</a>
                     </div>
                 </div>
 
@@ -207,7 +202,6 @@ const form = useForm({
     photo: null,                        
     tipsoi_identifier: props.employee.tipsoi_identifier || '',
     rfid: props.employee.rfid || '',
-    telegram_id: props.employee.telegram_id || '',
 });
 
 const submit = () => {

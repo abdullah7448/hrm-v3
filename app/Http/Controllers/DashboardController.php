@@ -10,7 +10,6 @@ use App\Models\Leave;
 use App\Models\Payroll;
 use App\Models\Candidate;
 use App\Models\Company;
-use App\Models\WebApplication;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 
@@ -70,32 +69,17 @@ class DashboardController extends Controller
                 ->when(!$isGlobalMode, fn($q) => $q->where('company_id', $targetCompanyId))->count();
 
             $totalCompanies = $isGlobalMode ? Company::count() : null;
-            $totalWebApplications = $isGlobalMode ? WebApplication::count() : null;
-            $activeWebApplications = $isGlobalMode ? WebApplication::where('is_active', true)->count() : null;
-
-            // API Tokens 
-            $apiTokens = $user->tokens()->orderBy('created_at', 'desc')->get()->map(function($token) {
-                return [
-                    'id' => $token->id,
-                    'name' => $token->name,
-                    'abilities' => $token->abilities,
-                    'created_at' => $token->created_at->format('d M Y, h:i A'),
-                ];
-            });
 
             $adminStats = [
                 'is_super_admin' => $isSuperAdmin,
                 'is_global_mode' => $isGlobalMode,
                 'total_companies' => $totalCompanies,
-                'total_web_applications' => $totalWebApplications,
-                'active_web_applications' => $activeWebApplications,
                 'total_employees' => $totalEmployees,
                 'today_present' => $todayPresent,
                 'today_late' => $todayLate,
                 'today_absent' => $todayAbsent,       
                 'pending_leaves' => $pendingLeaves,
                 'pending_candidates' => $pendingCandidates,
-                'api_tokens' => $apiTokens,
             ];
         }
         // ==========================================
@@ -319,28 +303,6 @@ class DashboardController extends Controller
             'employeeDashboard' => $employeeDashboard,
             'adminStats' => $adminStats,
             'active_company_id' => session('active_company_id'), 
-            'flash_token' => session('new_api_token'), 
         ]);
-    }
-
-    public function generateApiToken(Request $request)
-    {
-        $request->validate([
-            'token_name' => 'required|string|max:100',
-            'access_type' => 'required|in:read-only,full-access'
-        ]);
-
-        $user = User::find(Auth::id());
-        $abilities = $request->access_type === 'read-only' ? ['read'] : ['*'];
-        $tokenResult = $user->createToken($request->token_name, $abilities);
-
-        return back()->with('new_api_token', $tokenResult->plainTextToken);
-    }
-
-    public function revokeApiToken($id)
-    {
-        $user = User::find(Auth::id());
-        $user->tokens()->where('id', $id)->delete();
-        return back();
     }
 }

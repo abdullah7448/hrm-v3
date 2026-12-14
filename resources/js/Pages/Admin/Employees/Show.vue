@@ -76,13 +76,6 @@
                                     <p class="text-sm font-mono font-bold text-indigo-700 mt-0.5">{{ employee.tipsoi_identifier }}</p>
                                 </div>
                             </div>
-                            <div v-if="employee.telegram_id" class="flex items-start gap-3">
-                                <div class="mt-1 p-2 bg-sky-50 text-sky-500 rounded-lg"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg></div>
-                                <div>
-                                    <p class="text-xs text-gray-400 font-semibold uppercase tracking-wider">Telegram ID</p>
-                                    <p class="text-sm font-mono font-bold text-sky-700 mt-0.5">{{ employee.telegram_id }}</p>
-                                </div>
-                            </div>
                         </div>
                     </div>
 
@@ -230,7 +223,7 @@
                                     >
                                         <p class="font-bold text-gray-800 text-sm flex gap-2">
                                             <span class="text-purple-600">Q{{ index + 1 }}:</span> 
-                                            <span v-html="item.question"></span>
+                                            <span v-html="safeHtml(item.question)"></span>
                                         </p>
                                         <p class="text-gray-600 mt-2 text-sm bg-purple-50/60 p-2.5 rounded-lg border border-purple-100">
                                             Ans: <span class="font-bold text-blue-700">{{ item.answer || 'Not answered' }}</span>
@@ -255,7 +248,7 @@
 
                                         <a 
                                             v-if="employee.iq_pdf_path" 
-                                            :href="`/storage/${employee.iq_pdf_path}`" 
+                                            :href="route('documents.employee', [employee.id, 'iq_pdf'])" 
                                             target="_blank" 
                                             class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-1.5"
                                         >
@@ -349,7 +342,7 @@
                                     </div>
                                     <div>
                                         <p class="font-bold text-gray-800 text-sm">National ID Card</p>
-                                        <a v-if="employee.nid_path || candidateData?.nid_path" :href="`/storage/${employee.nid_path || candidateData.nid_path}`" target="_blank" class="text-xs text-white bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded font-bold mt-2 inline-block transition">View Document</a>
+                                        <a v-if="employee.nid_path || candidateData?.nid_path" :href="employee.nid_path ? route('documents.employee', [employee.id, 'nid']) : route('documents.candidate', [candidateData.id, 'nid'])" target="_blank" class="text-xs text-white bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded font-bold mt-2 inline-block transition">View Document</a>
                                         <p v-else class="text-xs text-red-500 font-bold mt-2 bg-red-50 px-2 py-1 rounded inline-block">Not Uploaded</p>
                                     </div>
                                 </div>
@@ -361,7 +354,7 @@
                                     </div>
                                     <div>
                                         <p class="font-bold text-gray-800 text-sm">Certificate / CV</p>
-                                        <a v-if="employee.certificate_path || candidateData?.certificate_path" :href="`/storage/${employee.certificate_path || candidateData.certificate_path}`" target="_blank" class="text-xs text-white bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 rounded font-bold mt-2 inline-block transition">View Document</a>
+                                        <a v-if="employee.certificate_path || candidateData?.certificate_path" :href="employee.certificate_path ? route('documents.employee', [employee.id, 'certificate']) : route('documents.candidate', [candidateData.id, 'certificate'])" target="_blank" class="text-xs text-white bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 rounded font-bold mt-2 inline-block transition">View Document</a>
                                         <p v-else class="text-xs text-red-500 font-bold mt-2 bg-red-50 px-2 py-1 rounded inline-block">Not Uploaded</p>
                                     </div>
                                 </div>
@@ -373,7 +366,7 @@
                                     </div>
                                     <div>
                                         <p class="font-bold text-gray-800 text-sm">Resume File</p>
-                                        <a v-if="employee.resume_path || candidateData?.resume_path" :href="`/storage/${employee.resume_path || candidateData.resume_path}`" target="_blank" class="text-xs text-white bg-green-600 hover:bg-green-700 px-3 py-1.5 rounded font-bold mt-2 inline-block transition">View Document</a>
+                                        <a v-if="employee.resume_path || candidateData?.resume_path" :href="employee.resume_path ? route('documents.employee', [employee.id, 'resume']) : route('documents.candidate', [candidateData.id, 'resume'])" target="_blank" class="text-xs text-white bg-green-600 hover:bg-green-700 px-3 py-1.5 rounded font-bold mt-2 inline-block transition">View Document</a>
                                         <p v-else class="text-xs text-red-500 font-bold mt-2 bg-red-50 px-2 py-1 rounded inline-block">Not Uploaded</p>
                                     </div>
                                 </div>
@@ -385,7 +378,7 @@
                                     </div>
                                     <div>
                                         <p class="font-bold text-gray-800 text-sm">Deed Paper</p>
-                                        <a v-if="employee.deed_paper_path || candidateData?.deed_paper_path" :href="`/storage/${employee.deed_paper_path || candidateData.deed_paper_path}`" target="_blank" class="text-xs text-white bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded font-bold mt-2 inline-block transition">View Document</a>
+                                        <a v-if="employee.deed_paper_path" :href="route('documents.employee', [employee.id, 'deed_paper'])" target="_blank" class="text-xs text-white bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded font-bold mt-2 inline-block transition">View Document</a>
                                         <p v-else class="text-xs text-red-500 font-bold mt-2 bg-red-50 px-2 py-1 rounded inline-block">Not Uploaded</p>
                                     </div>
                                 </div>
@@ -1023,6 +1016,7 @@
 </template>
 
 <script setup>
+import { safeHtml } from '@/utils/safeHtml';
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';

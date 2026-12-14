@@ -10,7 +10,7 @@ use App\Models\Position;
 use App\Models\Candidate;
 use App\Models\Question;
 use App\Models\Shift;
-use App\Services\EmployeeWebAppSyncService;
+use App\Support\SecureDocuments;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -20,6 +20,24 @@ use Illuminate\Support\Facades\Log;
 
 class EmployeeController extends Controller
 {
+    /** Upload input => [users column, private storage directory] */
+    private const DOCUMENT_UPLOADS = [
+        'resume' => ['resume_path', 'employee_files/resumes'],
+        'nid' => ['nid_path', 'employee_files/nids'],
+        'certificate' => ['certificate_path', 'employee_files/certificates'],
+        'iq_pdf' => ['iq_pdf_path', 'employee_files/iq_tests'],
+        'deed_paper' => ['deed_paper_path', 'employee_files/deed_papers'],
+    ];
+
+    /** Company being managed; a Super Admin must pick a company first (never act on company_id = NULL users). */
+    private function requireCompanyId(): int
+    {
+        $companyId = $this->getActiveCompanyId();
+        abort_if(! $companyId, 403, 'Select a company to manage first.');
+
+        return $companyId;
+    }
+
     // ১. Employee List (অ্যাডমিন ভিউ - Active)
     public function index(Request $request)
     {
@@ -119,44 +137,12 @@ class EmployeeController extends Controller
             });
         }
 
-        $company = $companyId ? Company::with(['webApplications' => fn ($q) => $q->where('is_active', true)->select('web_applications.id', 'web_applications.name', 'web_applications.webhook_url')])->find($companyId) : null;
 
         return Inertia::render('Admin/Employees/Index', [
             'employees' => $employees,
             'filters' => $request->only(['search']),
             'status' => $status,
-            'connectedWebApps' => $company ? $company->webApplications : [],
         ]);
-    }
-
-    public function syncToWebApps()
-    {
-        $companyId = $this->getActiveCompanyId();
-        $company = Company::find($companyId);
-
-        if (! $company) {
-            return back()->with('error', 'No active company selected.');
-        }
-
-        $activeApps = $company->webApplications()
-            ->where('is_active', true)
-            ->whereNotNull('webhook_url')
-            ->where('webhook_url', '!=', '')
-            ->get();
-
-        if ($activeApps->isEmpty()) {
-            return back()->with('error', 'No active web applications with a Webhook URL are linked to this company.');
-        }
-
-        $results = app(EmployeeWebAppSyncService::class)->syncCompanyEmployees($company, $activeApps);
-        $succeeded = collect($results)->where('success', true)->count();
-        $failed = collect($results)->where('success', false)->count();
-
-        if ($failed === 0) {
-            return back()->with('success', "All employees synced to {$succeeded} connected web application(s).");
-        }
-
-        return back()->with('error', "Sync completed: {$succeeded} succeeded, {$failed} failed.");
     }
 
     // Update Employee Status (Fire / Resign / Restore to Active)
@@ -166,15 +152,14 @@ class EmployeeController extends Controller
             'status' => 'required|in:active,fired,resigned',
         ]);
 
-        $companyId = $this->getActiveCompanyId();
+        $companyId = $this->requireCompanyId();
         $employee = User::where('company_id', $companyId)->findOrFail($id);
 
-        if ($employee->hasRole('Company Admin') || $employee->hasRole('Admin') || $employee->id === Auth::id()) {
+        if ($employee->hasAnyRole(['Super Admin', 'Company Admin', 'Admin']) || $employee->id === Auth::id()) {
             return back()->with('error', 'Action Denied: You cannot change the status of a Company Admin or yourself.');
         }
 
         $isActive = $validated['status'] === 'active';
-        $previousStatus = $employee->employment_status ?: 'active';
 
         $employee->update([
             'employment_status' => $validated['status'],
@@ -182,13 +167,10 @@ class EmployeeController extends Controller
         ]);
 
         if (! $isActive) {
-            // Freeze account immediately: clear remember token, DB sessions, and API tokens
+            // Freeze account immediately: clear remember token and DB sessions
             $employee->forceFill(['remember_token' => null])->save();
             \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $employee->id)->delete();
-            $employee->tokens()->delete();
         }
-
-        app(EmployeeWebAppSyncService::class)->syncEmployeeStatusUpdated($employee->fresh(), $previousStatus);
 
         $messages = [
             'fired' => "{$employee->name} has been moved to Fired Employees and their account is now frozen.",
@@ -313,7 +295,7 @@ class EmployeeController extends Controller
 
     public function store(Request $request)
     {
-        $companyId = $this->getActiveCompanyId();
+        $companyId = $this->requireCompanyId();
 
         $request->validate([
             'name'              => 'required|string|max:255',
@@ -326,9 +308,8 @@ class EmployeeController extends Controller
             'shift_id'          => 'nullable|integer|exists:shifts,id',
             'shift_type'        => 'nullable|in:morning,evening,night',
             'is_active'         => 'required|boolean',
-            'tipsoi_identifier' => 'nullable|string|max:255',
+            'tipsoi_identifier' => 'nullable|string|max:255|unique:users,tipsoi_identifier',
             'rfid'              => 'nullable|string|max:255',
-            'telegram_id'       => 'nullable|string|max:100',
             'joining_date'      => 'nullable|date', // 🟢 Joining Date Rule
             'resume'            => 'nullable|file|mimes:pdf,doc,docx|max:2048',
             'nid'               => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
@@ -338,7 +319,7 @@ class EmployeeController extends Controller
             'deed_paper'        => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120', // 🟢 Deed Paper Rule
         ]);
 
-        $data = $request->only('name', 'email', 'phone', 'emp_id', 'designation', 'department', 'basic_salary', 'shift_type', 'shift_id', 'is_active', 'tipsoi_identifier', 'rfid', 'telegram_id', 'joining_date');
+        $data = $request->only('name', 'email', 'phone', 'emp_id', 'designation', 'department', 'basic_salary', 'shift_type', 'shift_id', 'is_active', 'tipsoi_identifier', 'rfid', 'joining_date');
 
         if (! empty($data['shift_id'])) {
             $selectedShift = Shift::where('company_id', $companyId)->find($data['shift_id']);
@@ -354,37 +335,27 @@ class EmployeeController extends Controller
         }
         
         $data['company_id'] = $companyId;
-        $data['password'] = Hash::make('password123');
+        // Random temporary password per employee (no shared default like "password123").
+        $temporaryPassword = \App\Services\CandidateApprovalService::temporaryPassword();
+        $data['password'] = Hash::make($temporaryPassword);
 
         // 🟢 Default Joining Date Logic (Jodi form theke na ashe tahole ajker date nibe)
         if (empty($data['joining_date'])) {
             $data['joining_date'] = \Carbon\Carbon::today()->toDateString();
         }
 
-        if ($request->hasFile('resume')) {
-            $data['resume_path'] = $request->file('resume')->store('employee_files/resumes', 'public');
-        }
-        if ($request->hasFile('nid')) {
-            $data['nid_path'] = $request->file('nid')->store('employee_files/nids', 'public');
-        }
-        if ($request->hasFile('certificate')) {
-            $data['certificate_path'] = $request->file('certificate')->store('employee_files/certificates', 'public');
-        }
-        if ($request->hasFile('iq_pdf')) {
-            $data['iq_pdf_path'] = $request->file('iq_pdf')->store('employee_files/iq_tests', 'public');
+        // Personal documents -> private storage
+        foreach (self::DOCUMENT_UPLOADS as $input => [$column, $dir]) {
+            if ($request->hasFile($input)) {
+                $data[$column] = SecureDocuments::store($request->file($input), $dir);
+            }
         }
         if ($request->hasFile('photo')) {
             $data['photo'] = $request->file('photo')->store('employees/photos', 'public');
         }
-        // 🟢 Deed Paper Upload
-        if ($request->hasFile('deed_paper')) {
-            $data['deed_paper_path'] = $request->file('deed_paper')->store('employee_files/deed_papers', 'public');
-        }
 
         $employee = User::create($data);
         $employee->assignRole('Employee');
-
-        app(EmployeeWebAppSyncService::class)->syncEmployeeCreated($employee->fresh(), 'password123');
 
         // Tipsoi API Sync for Store
         try {
@@ -422,7 +393,7 @@ class EmployeeController extends Controller
             Log::error("Tipsoi API Store Exception: " . $e->getMessage());
         }
 
-        return redirect()->route('employees.index')->with('success', 'Employee created and synced successfully.');
+        return redirect()->route('employees.index')->with('success', "Employee created. Login: {$employee->email} / temporary password: {$temporaryPassword} — share it privately and ask them to change it.");
     }
 
     // ৪. Edit Employee
@@ -572,11 +543,6 @@ class EmployeeController extends Controller
                 'shift_type'   => 'nullable|in:morning,evening,night',
             ]);
 
-            $previous = [
-                'email' => $employee->email,
-                'emp_id' => $employee->emp_id,
-            ];
-
             $quickUpdate = [
                 'basic_salary' => $request->basic_salary,
             ];
@@ -593,25 +559,22 @@ class EmployeeController extends Controller
 
             $employee->update($quickUpdate);
 
-            app(EmployeeWebAppSyncService::class)->syncEmployeeUpdated($employee->fresh(), $previous);
-
             return back()->with('success', 'Salary & Shift updated successfully!');
         }
 
         $request->validate([
             'name'              => 'required|string|max:255',
             'email'             => 'required|string|email|max:255|unique:users,email,' . $employee->id,
-            'emp_id'            => 'required|string|max:100',
+            'emp_id'            => 'required|string|max:100|unique:users,emp_id,' . $employee->id,
             'phone'             => 'nullable|string|max:20',
-            'designation'       => 'nullable|string|max:255', 
-            'department'        => 'nullable|string|max:255', 
+            'designation'       => 'nullable|string|max:255',
+            'department'        => 'nullable|string|max:255',
             'basic_salary'      => 'nullable|numeric',
             'shift_id'          => 'nullable|integer|exists:shifts,id',
             'shift_type'        => 'nullable|in:morning,evening,night',
             'is_active'         => 'required|boolean',
-            'tipsoi_identifier' => 'nullable|string|max:255',
+            'tipsoi_identifier' => 'nullable|string|max:255|unique:users,tipsoi_identifier,' . $employee->id,
             'rfid'              => 'nullable|string|max:255',
-            'telegram_id'       => 'nullable|string|max:100',
             'joining_date'      => 'nullable|date', // 🟢 Joining Date Rule
             'resume'            => 'nullable|file|mimes:pdf,doc,docx|max:2048',
             'nid'               => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
@@ -621,7 +584,7 @@ class EmployeeController extends Controller
             'deed_paper'        => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120', // 🟢 Deed Paper Rule
         ]);
 
-        $data = $request->only('name', 'email', 'phone', 'emp_id', 'designation', 'department', 'basic_salary', 'shift_type', 'shift_id', 'is_active', 'tipsoi_identifier', 'rfid', 'telegram_id', 'joining_date');
+        $data = $request->only('name', 'email', 'phone', 'emp_id', 'designation', 'department', 'basic_salary', 'shift_type', 'shift_id', 'is_active', 'tipsoi_identifier', 'rfid', 'joining_date');
 
         if (! empty($data['shift_id'])) {
             $selectedShift = Shift::where('company_id', $companyId)->find($data['shift_id']);
@@ -638,21 +601,12 @@ class EmployeeController extends Controller
             $data['shift_type'] = $employee->shift_type ?: 'morning';
         }
 
-        if ($request->hasFile('resume')) {
-            if ($employee->resume_path) Storage::disk('public')->delete($employee->resume_path);
-            $data['resume_path'] = $request->file('resume')->store('employee_files/resumes', 'public');
-        }
-        if ($request->hasFile('nid')) {
-            if ($employee->nid_path) Storage::disk('public')->delete($employee->nid_path);
-            $data['nid_path'] = $request->file('nid')->store('employee_files/nids', 'public');
-        }
-        if ($request->hasFile('certificate')) {
-            if ($employee->certificate_path) Storage::disk('public')->delete($employee->certificate_path);
-            $data['certificate_path'] = $request->file('certificate')->store('employee_files/certificates', 'public');
-        }
-        if ($request->hasFile('iq_pdf')) {
-            if ($employee->iq_pdf_path) Storage::disk('public')->delete($employee->iq_pdf_path);
-            $data['iq_pdf_path'] = $request->file('iq_pdf')->store('employee_files/iq_tests', 'public');
+        // Personal documents -> private storage (old file removed when replaced)
+        foreach (self::DOCUMENT_UPLOADS as $input => [$column, $dir]) {
+            if ($request->hasFile($input)) {
+                SecureDocuments::delete($employee->{$column});
+                $data[$column] = SecureDocuments::store($request->file($input), $dir);
+            }
         }
         if ($request->hasFile('photo')) {
             if ($employee->photo && Storage::disk('public')->exists($employee->photo)) {
@@ -660,22 +614,8 @@ class EmployeeController extends Controller
             }
             $data['photo'] = $request->file('photo')->store('employees/photos', 'public');
         }
-        // 🟢 Deed Paper Update Logic
-        if ($request->hasFile('deed_paper')) {
-            if ($employee->deed_paper_path && Storage::disk('public')->exists($employee->deed_paper_path)) {
-                Storage::disk('public')->delete($employee->deed_paper_path);
-            }
-            $data['deed_paper_path'] = $request->file('deed_paper')->store('employee_files/deed_papers', 'public');
-        }
-
-        $previous = [
-            'email' => $employee->email,
-            'emp_id' => $employee->emp_id,
-        ];
 
         $employee->update($data);
-
-        app(EmployeeWebAppSyncService::class)->syncEmployeeUpdated($employee->fresh(), $previous);
 
         try {
             $baseUrl = config('services.tipsoi.base_url');
@@ -726,12 +666,9 @@ class EmployeeController extends Controller
         ]);
 
         if ($request->hasFile('iq_pdf')) {
-            if ($employee->iq_pdf_path && Storage::disk('public')->exists($employee->iq_pdf_path)) {
-                Storage::disk('public')->delete($employee->iq_pdf_path);
-            }
-            $path = $request->file('iq_pdf')->store('employee_files/iq_tests', 'public');
+            SecureDocuments::delete($employee->iq_pdf_path);
+            $path = SecureDocuments::store($request->file('iq_pdf'), 'employee_files/iq_tests');
             $employee->update(['iq_pdf_path' => $path]);
-            app(EmployeeWebAppSyncService::class)->syncEmployeeUpdated($employee->fresh());
         }
 
         return back()->with('success', 'IQ Test PDF uploaded successfully!');
@@ -774,10 +711,10 @@ class EmployeeController extends Controller
     // }
     public function terminate($id)
     {
-        $companyId = $this->getActiveCompanyId();
+        $companyId = $this->requireCompanyId();
         $employee = User::where('company_id', $companyId)->findOrFail($id);
 
-        if ($employee->hasRole('Company Admin') || $employee->hasRole('Admin') || $employee->id === Auth::id()) {
+        if ($employee->hasAnyRole(['Super Admin', 'Company Admin', 'Admin']) || $employee->id === Auth::id()) {
             return back()->with('error', 'Action Denied: You cannot delete a Company Admin or yourself.');
         }
 
@@ -796,25 +733,12 @@ class EmployeeController extends Controller
             }
         }
 
-        if ($employee->resume_path && Storage::disk('public')->exists($employee->resume_path)) Storage::disk('public')->delete($employee->resume_path);
-        if ($employee->nid_path && Storage::disk('public')->exists($employee->nid_path)) Storage::disk('public')->delete($employee->nid_path);
-        if ($employee->certificate_path && Storage::disk('public')->exists($employee->certificate_path)) Storage::disk('public')->delete($employee->certificate_path);
-        if ($employee->iq_pdf_path && Storage::disk('public')->exists($employee->iq_pdf_path)) Storage::disk('public')->delete($employee->iq_pdf_path);
-        if ($employee->photo && Storage::disk('public')->exists($employee->photo)) Storage::disk('public')->delete($employee->photo);
-        
-        // 🟢 Deed Paper Delete Logic
-        if ($employee->deed_paper_path && Storage::disk('public')->exists($employee->deed_paper_path)) {
-            Storage::disk('public')->delete($employee->deed_paper_path);
+        foreach (self::DOCUMENT_UPLOADS as [$column]) {
+            SecureDocuments::delete($employee->{$column});
         }
-
-        $employee->load(['roles', 'company']);
-        $employeeSnapshot = clone $employee;
-        $employeeSnapshot->setRelation('roles', $employee->roles);
-        $employeeSnapshot->setRelation('company', $employee->company);
+        if ($employee->photo && Storage::disk('public')->exists($employee->photo)) Storage::disk('public')->delete($employee->photo);
 
         $employee->delete();
-
-        app(EmployeeWebAppSyncService::class)->syncEmployeeDeleted($employeeSnapshot);
 
         return back()->with('success', 'Employee deleted permanently and removed from Tipsoi.');
     }
@@ -1166,7 +1090,7 @@ class EmployeeController extends Controller
                 'upsale_logs'           => $validated['upsale_logs'] ?? [],
                 'fine_logs'             => $validated['fine_logs'] ?? [],
                 'advance_logs'          => $validated['advance_logs'] ?? [],
-                'payment_address'       => $validated['payment_address'] ?: 'Cash',
+                'payment_address'       => ($validated['payment_address'] ?? null) ?: 'Cash',
                 'net_salary'            => (float) ($validated['net_salary'] ?? 0),
             ]
         );
@@ -1176,13 +1100,15 @@ class EmployeeController extends Controller
 
     public function sendMail($id)
     {
-        $employee = User::findOrFail($id);
+        // Only employees of the company being managed.
+        $companyId = $this->requireCompanyId();
+        $employee = User::where('company_id', $companyId)->findOrFail($id);
 
         if (!$employee->email) {
             return back()->with('error', 'This employee does not have an email address.');
         }
 
-        $template = \App\Models\EmailTemplate::where('key', 'employee_mail')->first();
+        $template = \App\Models\EmailTemplate::forCompany($companyId);
         $subject = $template?->subject ?? 'Important Notice';
         $body = $template?->body ?? "Hello {name},\n\nThis is a notification from the HR team.\n\nBest regards.";
 
@@ -1199,7 +1125,7 @@ class EmployeeController extends Controller
                 ->send(new \App\Mail\EmployeeCustomMail($subject, $body, $employee->name ?? ''));
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('Employee mail failed: ' . $e->getMessage());
-            return back()->with('error', 'Failed to send mail: ' . $e->getMessage());
+            return back()->with('error', 'Failed to send mail. Please check the mail settings or try again later.');
         }
 
         return back()->with('success', "Mail sent to {$employee->name} ({$employee->email})!");

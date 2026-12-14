@@ -9,6 +9,7 @@ use App\Models\Candidate;
 use App\Models\Question;
 use App\Models\CandidateAssessment;
 use Inertia\Inertia;
+use App\Support\SecureDocuments;
 use Illuminate\Support\Facades\Storage;
 
 class CandidateFunnelController extends Controller
@@ -123,9 +124,17 @@ class CandidateFunnelController extends Controller
                                       ->where('email', $request->email)
                                       ->first();
 
+        // Never log a visitor into someone else's application just because they know the email.
         if ($existingCandidate) {
-            session(['candidate_id' => $existingCandidate->id]);
-            return redirect()->route('candidate.success');
+            return back()->withErrors([
+                'email' => 'An application with this email already exists. Our HR team will contact you.',
+            ])->withInput($request->only('name', 'phone', 'position'));
+        }
+
+        // Position must be one this company is actually hiring for.
+        $openPositions = \App\Models\Position::where('company_id', $company_id)->where('is_active', true)->pluck('title')->all();
+        if (! empty($openPositions) && ! in_array($request->position, $openPositions, true)) {
+            return back()->withErrors(['position' => 'Please choose a valid position.']);
         }
 
         if (session()->has('candidate_id')) {
@@ -205,8 +214,22 @@ class CandidateFunnelController extends Controller
 
     public function processIQ(Request $request)
     {
-        $this->saveAnswersToDB(session('candidate_id'), $request->answers);
-        return redirect()->route('candidate.departmental'); 
+        $candidateId = session('candidate_id');
+        if (!$candidateId) return $this->redirectToApplyPage();
+
+        $this->saveAnswersToDB($candidateId, $this->validatedAnswers($request));
+        return redirect()->route('candidate.departmental');
+    }
+
+    /** Answers are a flat map of question id => short answer text. */
+    private function validatedAnswers(Request $request): array
+    {
+        $validated = $request->validate([
+            'answers' => 'nullable|array|max:200',
+            'answers.*' => 'nullable|string|max:2000',
+        ]);
+
+        return $validated['answers'] ?? [];
     }
 
     // ==========================================
@@ -232,7 +255,10 @@ class CandidateFunnelController extends Controller
 
     public function processDepartmental(Request $request)
     {
-        $this->saveAnswersToDB(session('candidate_id'), $request->answers);
+        $candidateId = session('candidate_id');
+        if (!$candidateId) return $this->redirectToApplyPage();
+
+        $this->saveAnswersToDB($candidateId, $this->validatedAnswers($request));
         return redirect()->route('candidate.documents'); 
     }
 
@@ -259,14 +285,12 @@ class CandidateFunnelController extends Controller
         $candidate = Candidate::findOrFail($candidateId);
         $data = [];
 
-        if ($request->hasFile('resume')) {
-            $data['resume_path'] = $request->file('resume')->store('documents/resumes', 'public');
-        }
-        if ($request->hasFile('nid')) {
-            $data['nid_path'] = $request->file('nid')->store('documents/nids', 'public');
-        }
-        if ($request->hasFile('certificate')) {
-            $data['certificate_path'] = $request->file('certificate')->store('documents/certificates', 'public');
+        // Personal documents go to PRIVATE storage; old files are removed when replaced.
+        foreach (['resume' => ['resume_path', 'documents/resumes'], 'nid' => ['nid_path', 'documents/nids'], 'certificate' => ['certificate_path', 'documents/certificates']] as $input => [$column, $dir]) {
+            if ($request->hasFile($input)) {
+                SecureDocuments::delete($candidate->{$column});
+                $data[$column] = SecureDocuments::store($request->file($input), $dir);
+            }
         }
 
         $candidate->update($data);
@@ -303,8 +327,9 @@ class CandidateFunnelController extends Controller
 
         $candidate = Candidate::findOrFail($candidateId);
 
+        // Only what the status page needs — never phone, email or document paths.
         return Inertia::render('Funnel/Success', [
-            'candidate' => $candidate
+            'candidate' => $candidate->only(['name', 'position', 'status']),
         ]);
     }
 }

@@ -36,15 +36,24 @@ class SyncTipsoiPeople extends Command
             $name       = $person['name'] ?? null;
             $rfid       = $person['rfid'] ?? null;
 
-            // Match logic: Email or Name matching
-            $user = User::where(function($q) use ($name, $identifier) {
-                if ($identifier) {
-                    $q->where('email', 'like', "%{$identifier}%");
-                }
-                if ($name) {
-                    $q->orWhere('name', $name);
-                }
-            })->first();
+            // Exact matching only (identifier / emp_id / email). Fuzzy name or LIKE matching
+            // could attach a person to the wrong employee — possibly in another company.
+            $candidates = collect();
+            if ($identifier) {
+                $candidates = User::where('tipsoi_identifier', $identifier)
+                    ->orWhere('emp_id', $identifier)
+                    ->orWhere('email', $identifier)
+                    ->limit(2)
+                    ->get();
+            }
+
+            if ($candidates->count() > 1) {
+                $this->warn("Ambiguous Tipsoi Person skipped: {$name} (Identifier: {$identifier}) matches several users.");
+                $unmatched++;
+                continue;
+            }
+
+            $user = $candidates->first();
 
             if ($user) {
                 $user->update([

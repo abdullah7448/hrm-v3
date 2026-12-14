@@ -24,11 +24,6 @@ class PasswordController extends Controller
             'password' => Hash::make($validated['password']),
         ]);
 
-        app(\App\Services\EmployeeWebAppSyncService::class)->syncUserPasswordUpdated(
-            $request->user()->fresh(),
-            $validated['password']
-        );
-
         return back();
     }
 }

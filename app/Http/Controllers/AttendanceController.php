@@ -45,11 +45,6 @@ class AttendanceController extends Controller
             'is_late_approved' => false,
         ]);
 
-        app(\App\Services\TelegramAttendanceService::class)->sendPunchNotification($user, 'check_in', $currentTime, [
-            'status' => $status,
-            'verify_mode' => 'web',
-        ]);
-
         return back()->with('success', 'Checked In Successfully!');
     }
 
@@ -79,11 +74,6 @@ class AttendanceController extends Controller
         $attendance->update([
             'check_out' => $currentTime->toTimeString(),
             'working_minutes' => $workingMinutes,
-        ]);
-
-        app(\App\Services\TelegramAttendanceService::class)->sendPunchNotification($user, 'check_out', $currentTime, [
-            'working_minutes' => $workingMinutes,
-            'verify_mode' => 'web',
         ]);
 
         return back()->with('success', 'Checked Out Successfully!');
@@ -488,7 +478,13 @@ class AttendanceController extends Controller
     // 🟢 ৭. Admin: Manual Button Trigger for Tipsoi Cloud Sync
     public function syncTipsoiAttendance(Request $request, \App\Services\TipsoiSyncService $tipsoiSync)
     {
+        $request->validate(['date' => 'nullable|date_format:Y-m-d|before_or_equal:today']);
+
+        // A back-dated re-sync rewrites attendance for EVERY company, so only the Super Admin may force one.
         $forcedDate = $request->filled('date') ? (string) $request->input('date') : null;
+        if ($forcedDate && ! $request->user()->hasRole('Super Admin')) {
+            return back()->with('error', 'Only the Super Admin can re-sync from a past date.');
+        }
         $result = $tipsoiSync->sync($forcedDate, 30, false);
 
         if (! ($result['status'] ?? false)) {

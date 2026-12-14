@@ -123,4 +123,21 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Security settings
+    |--------------------------------------------------------------------------
+    |
+    | allow_public_registration: anyone may create an account at /register.
+    | trusted_proxies: comma separated proxy IPs/CIDRs whose X-Forwarded-*
+    | headers are trusted. Use "*" ONLY when every request reaches the app
+    | through a proxy that overwrites X-Forwarded-For (e.g. Cloudflare), or
+    | clients can fake their IP and dodge rate limits.
+    |
+    */
+
+    'allow_public_registration' => (bool) env('ALLOW_PUBLIC_REGISTRATION', false),
+
+    'trusted_proxies' => env('TRUSTED_PROXIES', '127.0.0.1,::1'),
+
 ];

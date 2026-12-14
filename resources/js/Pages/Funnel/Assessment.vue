@@ -15,7 +15,7 @@
                     <!-- Question Title with HTML Support -->
                     <div class="font-bold text-gray-800 text-lg mb-4 flex gap-2">
                         <span>{{ index + 1 }}.</span> 
-                        <span v-html="q.question_text"></span>
+                        <span v-html="safeHtml(q.question_text)"></span>
                     </div>
 
                     <!-- Answer Type: MCQ or Yes/No (Radio Buttons) -->
@@ -29,7 +29,7 @@
                                 @change="saveProgress"
                                 class="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300"
                             />
-                            <span class="ml-3 text-gray-700" v-html="opt"></span>
+                            <span class="ml-3 text-gray-700" v-html="safeHtml(opt)"></span>
                         </label>
                     </div>
 
@@ -76,6 +76,7 @@
 
 
 <script setup>
+import { safeHtml } from '@/utils/safeHtml';
 import { onMounted, computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 

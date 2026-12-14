@@ -7,7 +7,6 @@ use App\Models\BiometricLog;
 use App\Models\Company;
 use App\Models\User;
 use App\Services\BiometricAttendanceService;
-use App\Services\TelegramAttendanceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -16,8 +15,7 @@ use Inertia\Inertia;
 class BiometricController extends Controller
 {
     public function __construct(
-        protected BiometricAttendanceService $service,
-        protected TelegramAttendanceService $telegram
+        protected BiometricAttendanceService $service
     ) {}
 
     public function index(Request $request)
@@ -38,10 +36,8 @@ class BiometricController extends Controller
             ->latest('id')
             ->limit(100);
         if (! $isSuperAdminGlobal) {
-            $logsQuery->where(function ($q) use ($companyId) {
-                $q->where('company_id', $companyId)
-                    ->orWhereNull('company_id');
-            });
+            // Unassigned logs (company_id NULL) may belong to any tenant: Super Admin only.
+            $logsQuery->where('company_id', $companyId);
         }
         $logs = $logsQuery->get();
 
@@ -53,7 +49,7 @@ class BiometricController extends Controller
             $employeesQuery->where('company_id', $companyId);
         }
         $employees = $employeesQuery->get([
-            'id', 'company_id', 'name', 'email', 'emp_id', 'tipsoi_identifier', 'rfid', 'telegram_id', 'designation', 'department', 'shift_type', 'photo',
+            'id', 'company_id', 'name', 'email', 'emp_id', 'tipsoi_identifier', 'rfid', 'designation', 'department', 'shift_type', 'photo',
         ]);
 
         $companies = $isSuperAdminGlobal
@@ -68,7 +64,6 @@ class BiometricController extends Controller
             'activeCompanyId' => $companyId ? (int) $companyId : null,
             'isGlobalMode' => $isSuperAdminGlobal,
             'wsConfig' => $this->buildWsConfig($request),
-            'telegramConfig' => $this->buildTelegramConfig($user, $isSuperAdminGlobal ? null : $companyId),
         ]);
     }
 
@@ -89,10 +84,8 @@ class BiometricController extends Controller
             ->latest('id')
             ->limit(100);
         if (! $isSuperAdminGlobal) {
-            $logsQuery->where(function ($q) use ($companyId) {
-                $q->where('company_id', $companyId)
-                    ->orWhereNull('company_id');
-            });
+            // Unassigned logs (company_id NULL) may belong to any tenant: Super Admin only.
+            $logsQuery->where('company_id', $companyId);
         }
 
         return response()->json([
@@ -180,93 +173,19 @@ class BiometricController extends Controller
     {
         $this->authorizeCompanyScope($employee->company_id);
 
+        // Tipsoi IDs are matched across the whole platform, so they must be globally unique
+        // (otherwise one company could pull another company's punches onto its own employee).
         $validated = $request->validate([
-            'tipsoi_identifier' => 'nullable|string|max:100',
-            'rfid' => 'nullable|string|max:100',
-            'telegram_id' => 'nullable|string|max:100',
+            'tipsoi_identifier' => ['nullable', 'string', 'max:100', Rule::unique('users', 'tipsoi_identifier')->ignore($employee->id)],
+            'rfid' => ['nullable', 'string', 'max:100', Rule::unique('users', 'rfid')->ignore($employee->id)],
         ]);
 
         $employee->update([
             'tipsoi_identifier' => filled($validated['tipsoi_identifier'] ?? null) ? trim($validated['tipsoi_identifier']) : null,
             'rfid' => filled($validated['rfid'] ?? null) ? trim($validated['rfid']) : null,
-            'telegram_id' => filled($validated['telegram_id'] ?? null) ? trim($validated['telegram_id']) : null,
         ]);
 
-        return back()->with('success', "Biometric & Telegram ID updated for {$employee->name}!");
-    }
-
-    public function updateTelegramSettings(Request $request)
-    {
-        $validated = $request->validate([
-            'company_id' => 'required|integer|exists:companies,id',
-            'enabled' => 'boolean',
-            'bot_token' => 'nullable|string|max:255',
-            'chat_id' => [
-                'nullable', 'string', 'max:100',
-                Rule::unique('companies', 'telegram_chat_id')->ignore($request->input('company_id')),
-            ],
-            'group_invite_url' => 'nullable|string|max:255',
-        ], [
-            'chat_id.unique' => 'This Telegram group is already linked to another company. Each company needs its own group.',
-        ]);
-
-        $this->authorizeCompanyScope((int) $validated['company_id']);
-        $company = Company::findOrFail($validated['company_id']);
-
-        $this->telegram->saveCompanySettings($company, $validated);
-
-        // The bot is shared by every company, so only a Super Admin may change it.
-        if ($this->isSuperAdmin() && $request->has('bot_token')) {
-            $this->telegram->saveBotToken((string) ($validated['bot_token'] ?? ''));
-        }
-
-        return back()->with('success', "Telegram group settings saved for {$company->name}!");
-    }
-
-    public function detectTelegramChats(Request $request)
-    {
-        $validated = $request->validate([
-            'company_id' => 'required|integer|exists:companies,id',
-            'bot_token' => 'nullable|string|max:255',
-        ]);
-
-        $this->authorizeCompanyScope((int) $validated['company_id']);
-
-        $result = $this->telegram->detectGroupChats(
-            $this->isSuperAdmin() ? ($validated['bot_token'] ?? null) : null,
-            (int) $validated['company_id']
-        );
-
-        return response()->json($result, $result['ok'] ? 200 : 422);
-    }
-
-    public function testTelegram(Request $request)
-    {
-        $validated = $request->validate([
-            'company_id' => 'required|integer|exists:companies,id',
-            'bot_token' => 'nullable|string|max:255',
-            'chat_id' => 'nullable|string|max:100',
-        ]);
-
-        $this->authorizeCompanyScope((int) $validated['company_id']);
-        $company = Company::findOrFail($validated['company_id']);
-
-        $chatId = trim((string) ($validated['chat_id'] ?? ''));
-        if ($chatId !== '' && Company::where('telegram_chat_id', $chatId)->where('id', '!=', $company->id)->exists()) {
-            return back()->with('error', 'This Telegram group is already linked to another company.');
-        }
-
-        $result = $this->telegram->sendTestMessage(
-            $company,
-            $chatId ?: null,
-            $this->isSuperAdmin() ? ($validated['bot_token'] ?? null) : null
-        );
-
-        if ($result['sent']) {
-            return back()->with('success', $result['message']);
-        }
-
-        return back()->with('error', $result['message']);
+        return back()->with('success', "Biometric IDs updated for {$employee->name}!");
     }
 
     public function simulatePunch(Request $request)
@@ -281,6 +200,9 @@ class BiometricController extends Controller
         $device = BiometricDevice::where('cloud_id', trim($validated['cloud_id']))->first();
         if ($device) {
             $this->authorizeCompanyScope($device->company_id);
+        } else {
+            // Unknown device = unassigned log; don't let company admins create those.
+            abort_unless($this->isSuperAdmin(), 403, 'Unknown device. Register it for your company first.');
         }
 
         $result = $this->service->handlePunchRecords([
@@ -288,7 +210,8 @@ class BiometricController extends Controller
             'record' => [[
                 'enrollid' => trim($validated['enroll_id']),
                 'time' => $validated['punch_time'] ? \Carbon\Carbon::parse($validated['punch_time'])->format('Y-m-d H:i:s') : now()->format('Y-m-d H:i:s'),
-                'mode' => $validated['verify_mode'] ?: 'fingerprint',
+                // Marked so simulated punches can be told apart from real ones in the logs.
+                'mode' => 'simulated' . (filled($validated['verify_mode'] ?? null) ? ':' . $validated['verify_mode'] : ''),
                 'inout' => 'auto',
             ]],
         ], $request->ip());
@@ -305,9 +228,7 @@ class BiometricController extends Controller
 
     public function reprocessLog(BiometricLog $log)
     {
-        if ($log->company_id) {
-            $this->authorizeCompanyScope($log->company_id);
-        }
+        $this->authorizeLogScope($log);
 
         $result = $this->service->reprocessLog($log);
 
@@ -320,9 +241,7 @@ class BiometricController extends Controller
 
     public function destroyLog(BiometricLog $log)
     {
-        if ($log->company_id) {
-            $this->authorizeCompanyScope($log->company_id);
-        }
+        $this->authorizeLogScope($log);
 
         $log->delete();
 
@@ -338,10 +257,7 @@ class BiometricController extends Controller
 
         $query = BiometricLog::query();
         if (! $isSuperAdminGlobal) {
-            $query->where(function ($q) use ($companyId) {
-                $q->where('company_id', $companyId)
-                    ->orWhereNull('company_id');
-            });
+            $query->where('company_id', $companyId);
         }
 
         $deleted = $query->delete();
@@ -357,22 +273,15 @@ class BiometricController extends Controller
         return $user->hasRole('Super Admin');
     }
 
-    protected function buildTelegramConfig(User $user, $companyId): array
+    protected function authorizeLogScope(BiometricLog $log): void
     {
-        $isSuperAdmin = $user->hasRole('Super Admin');
-        $botToken = $this->telegram->getBotToken();
+        if ($log->company_id) {
+            $this->authorizeCompanyScope($log->company_id);
 
-        $companies = Company::orderBy('name')
-            ->when($companyId, fn ($q) => $q->where('id', $companyId))
-            ->get(['id', 'name', 'telegram_enabled', 'telegram_chat_id', 'telegram_group_invite_url']);
+            return;
+        }
 
-        return [
-            'can_manage_bot' => $isSuperAdmin,
-            // The shared bot token is only revealed to Super Admins.
-            'bot_token' => $isSuperAdmin ? $botToken : '',
-            'has_bot_token' => $botToken !== '',
-            'companies' => $companies->map(fn (Company $c) => $this->telegram->getCompanySettings($c))->values(),
-        ];
+        abort_unless($this->isSuperAdmin(), 403, 'Unassigned logs can only be handled by the Super Admin.');
     }
 
     protected function authorizeCompanyScope(?int $targetCompanyId): void

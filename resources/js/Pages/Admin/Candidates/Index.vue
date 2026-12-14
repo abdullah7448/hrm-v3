@@ -173,7 +173,7 @@
                     <div v-if="activeTab === 'iq'" class="space-y-4">
                         <h4 class="font-bold text-gray-700 mb-2 border-b pb-2">IQ Assessment Results</h4>
                         <div v-for="(item, index) in getAnswersByCategory('iq')" :key="index" class="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
-                            <p class="font-bold text-gray-800 text-sm flex gap-2"><span>Q:</span> <span v-html="item.question"></span></p>
+                            <p class="font-bold text-gray-800 text-sm flex gap-2"><span>Q:</span> <span v-html="safeHtml(item.question)"></span></p>
                             <p class="text-gray-600 mt-2 text-sm bg-gray-50 p-2 rounded">
                                 Ans: <span class="font-semibold text-blue-600">{{ item.answer || 'Not answered' }}</span>
                             </p>
@@ -185,7 +185,7 @@
                     <div v-if="activeTab === 'departmental'" class="space-y-4">
                         <h4 class="font-bold text-gray-700 mb-2 border-b pb-2">Departmental Results ({{ selectedCandidate.position }})</h4>
                         <div v-for="(item, index) in getAnswersByCategory('departmental')" :key="index" class="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
-                            <p class="font-bold text-gray-800 text-sm flex gap-2"><span>Q:</span> <span v-html="item.question"></span></p>
+                            <p class="font-bold text-gray-800 text-sm flex gap-2"><span>Q:</span> <span v-html="safeHtml(item.question)"></span></p>
                             <p class="text-gray-600 mt-2 text-sm bg-gray-50 p-2 rounded">
                                 Ans: <span class="font-semibold text-blue-600">{{ item.answer || 'Not answered' }}</span>
                             </p>
@@ -203,7 +203,7 @@
                                     <p class="font-bold text-gray-800">Resume / CV</p>
                                     <p class="text-xs text-gray-500 mt-1">PDF or Image Document</p>
                                 </div>
-                                <a v-if="selectedCandidate.resume_path" :href="'/storage/' + selectedCandidate.resume_path" target="_blank" class="px-4 py-2 bg-blue-100 text-blue-700 text-sm font-bold rounded hover:bg-blue-200">View</a>
+                                <a v-if="selectedCandidate.resume_path" :href="route('documents.candidate', [selectedCandidate.id, 'resume'])" target="_blank" class="px-4 py-2 bg-blue-100 text-blue-700 text-sm font-bold rounded hover:bg-blue-200">View</a>
                                 <span v-else class="text-red-500 text-sm font-bold">Missing</span>
                             </div>
 
@@ -213,7 +213,7 @@
                                     <p class="font-bold text-gray-800">National ID</p>
                                     <p class="text-xs text-gray-500 mt-1">Identity Proof</p>
                                 </div>
-                                <a v-if="selectedCandidate.nid_path" :href="'/storage/' + selectedCandidate.nid_path" target="_blank" class="px-4 py-2 bg-blue-100 text-blue-700 text-sm font-bold rounded hover:bg-blue-200">View</a>
+                                <a v-if="selectedCandidate.nid_path" :href="route('documents.candidate', [selectedCandidate.id, 'nid'])" target="_blank" class="px-4 py-2 bg-blue-100 text-blue-700 text-sm font-bold rounded hover:bg-blue-200">View</a>
                                 <span v-else class="text-red-500 text-sm font-bold">Missing</span>
                             </div>
 
@@ -223,7 +223,7 @@
                                     <p class="font-bold text-gray-800">Certificate</p>
                                     <p class="text-xs text-gray-500 mt-1">Educational Proof</p>
                                 </div>
-                                <a v-if="selectedCandidate.certificate_path" :href="'/storage/' + selectedCandidate.certificate_path" target="_blank" class="px-4 py-2 bg-blue-100 text-blue-700 text-sm font-bold rounded hover:bg-blue-200">View</a>
+                                <a v-if="selectedCandidate.certificate_path" :href="route('documents.candidate', [selectedCandidate.id, 'certificate'])" target="_blank" class="px-4 py-2 bg-blue-100 text-blue-700 text-sm font-bold rounded hover:bg-blue-200">View</a>
                                 <span v-else class="text-red-500 text-sm font-bold">Missing</span>
                             </div>
                         </div>
@@ -261,6 +261,7 @@
 </template>
 
 <script setup>
+import { safeHtml } from '@/utils/safeHtml';
 import { ref, computed } from 'vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { router } from '@inertiajs/vue3';

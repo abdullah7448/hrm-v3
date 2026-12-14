@@ -87,6 +87,11 @@ class LeaveController extends Controller
         // 🟢 সিকিউরিটি চেক: অন্য কোম্পানির লিভ রিকোয়েস্ট যেন আপডেট করতে না পারে
         $leave = Leave::where('company_id', $companyId)->findOrFail($id);
 
+        // Separation of duties: nobody approves their own leave.
+        if ((int) $leave->user_id === (int) $request->user()->id) {
+            return back()->with('error', 'You cannot approve or reject your own leave request.');
+        }
+
         $leave->update([
             'status' => $request->status,
         ]);

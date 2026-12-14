@@ -12,13 +12,22 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // Trust reverse proxies (ngrok, Cloudflare, Nginx) so HTTPS & host headers are detected accurately
-        $middleware->trustProxies(at: '*');
-        
+        // Trust only configured reverse proxies (TRUSTED_PROXIES in .env). Trusting "*" lets any
+        // client spoof X-Forwarded-For and bypass IP based rate limits.
+        $trustedProxies = trim((string) env('TRUSTED_PROXIES', '127.0.0.1,::1'));
+        $middleware->trustProxies(at: $trustedProxies === '*' ? '*' : array_filter(array_map('trim', explode(',', $trustedProxies))));
+
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+
         // 🟢 Inertia Middleware (Eta add kora holo jate Vue te data pass hoy)
         $middleware->web(append: [
             \App\Http\Middleware\EnsureAccountIsActive::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
+        ]);
+
+        // API: per-client rate limit (biometric device ingest)
+        $middleware->api(append: [
+            'throttle:api',
         ]);
 
         // 🟢 Spatie Permission এর মিডলওয়্যারগুলো এখানে রেজিস্টার করুন

@@ -74,14 +74,6 @@
                             </Link>
                         </li>
 
-                        <!-- Web Applications -->
-                        <li>
-                            <Link :href="route('web-applications.index')" :class="{'bg-gray-800 text-white border-blue-500': route().current('web-applications.*')}" class="relative flex flex-row items-center h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-6 pl-4 transition-all">
-                                <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path></svg>
-                                <span class="ml-3 text-sm font-medium">Web Applications</span>
-                            </Link>
-                        </li>
-
                         <!-- Biometric (Global Super Admin Shortcut when not inside a specific company) -->
                         <li v-if="!$page.props.active_company">
                             <Link :href="route('biometric.index')" :class="{'bg-gray-800 text-white border-blue-500': route().current('biometric.*')}" class="relative flex flex-row items-center h-12 hover:bg-gray-800 text-gray-300 hover:text-white border-l-4 border-transparent hover:border-blue-500 pr-6 pl-4 transition-all">

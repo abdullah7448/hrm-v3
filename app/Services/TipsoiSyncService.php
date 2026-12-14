@@ -19,10 +19,6 @@ class TipsoiSyncService
     public const CACHE_LAST_AUTO_ATTEMPT = 'tipsoi_auto_sync_last_attempt_ts';
     public const CACHE_LOCK_KEY = 'tipsoi_sync_execution_lock';
 
-    public function __construct(
-        protected TelegramAttendanceService $telegram
-    ) {}
-
     public function isConfigured(): bool
     {
         $apiUrl = trim((string) (config('services.tipsoi.base_url') ?: 'https://api-inovace360.com/api/v1'));
@@ -71,7 +67,7 @@ class TipsoiSyncService
     }
 
     /**
-     * Fetch logs incrementally from Tipsoi Cloud API and update Attendance, BiometricLog & Telegram.
+     * Fetch logs incrementally from Tipsoi Cloud API and update Attendance & BiometricLog.
      */
     public function sync(?string $forcedDate = null, int $timeoutSeconds = 25, bool $isAuto = false): array
     {
@@ -115,8 +111,6 @@ class TipsoiSyncService
             $maxSyncTime = $startTime;
             $processedCount = 0;
             $changesCount = 0;
-            $todayStr = Carbon::today()->toDateString();
-            $freshCutoff = $now->copy()->subHours(3);
 
             do {
                 $response = Http::timeout($timeoutSeconds)->get("{$apiUrl}/logs", [
@@ -173,10 +167,16 @@ class TipsoiSyncService
                         continue;
                     }
 
-                    $user = User::with('shift')->where('tipsoi_identifier', $personIdentifier)->first();
-                    if (! $user) {
+                    // Identifiers must map to exactly ONE user platform-wide; ambiguous IDs are skipped
+                    // so one company can never write punches onto another company's employee.
+                    $matches = User::with('shift')->where('tipsoi_identifier', $personIdentifier)->limit(2)->get();
+                    if ($matches->count() !== 1) {
+                        if ($matches->count() > 1) {
+                            Log::warning("Tipsoi sync skipped ambiguous person_identifier '{$personIdentifier}' (mapped to several users).");
+                        }
                         continue;
                     }
+                    $user = $matches->first();
 
                     try {
                         $loggedDateTime = Carbon::parse($log['logged_time']);
@@ -255,20 +255,6 @@ class TipsoiSyncService
                     if ($changeType !== null) {
                         $changesCount++;
                         $this->recordBiometricLog($user, $attendance, $changeType, $punchDateTime, $personIdentifier, $deviceId, $punchType, $log);
-
-                        // Send Telegram notification ONLY for fresh today punches (never spam historical backfills)
-                        if ($forcedDate === null && $date === $todayStr && $punchDateTime->gte($freshCutoff)) {
-                            try {
-                                $this->telegram->sendPunchNotification($user, $changeType, $punchDateTime, [
-                                    'status' => $attendance->status,
-                                    'working_minutes' => $attendance->working_minutes,
-                                    'device_name' => $deviceId ? "Tipsoi #{$deviceId}" : 'Tipsoi Cloud',
-                                    'verify_mode' => $punchType ?: 'fingerprint',
-                                ]);
-                            } catch (\Throwable $tgErr) {
-                                Log::warning('Telegram notification failed during Tipsoi sync: ' . $tgErr->getMessage());
-                            }
-                        }
                     }
 
                     $processedCount++;
@@ -301,7 +287,8 @@ class TipsoiSyncService
                     : "Tipsoi synced ({$processedCount} log(s) checked, already up to date).",
             ];
         } catch (\Throwable $e) {
-            Log::error('Tipsoi Sync Exception: ' . $e->getMessage());
+            $safeError = (string) preg_replace('/api_token=[^&\s]+/', 'api_token=***', $e->getMessage());
+            Log::error('Tipsoi Sync Exception: ' . $safeError);
 
             return [
                 'status' => false,
@@ -311,7 +298,7 @@ class TipsoiSyncService
                 'processed' => 0,
                 'changes' => 0,
                 'last_synced_at' => Cache::get(self::CACHE_LAST_SYNCED_AT),
-                'message' => 'Failed to sync Tipsoi attendance: ' . $e->getMessage(),
+                'message' => 'Failed to sync Tipsoi attendance: ' . $safeError,
             ];
         } finally {
             optional($lock)->release();
@@ -370,9 +357,10 @@ class TipsoiSyncService
             }
 
             $cloudId = $deviceId ? (string) $deviceId : 'Tipsoi-Cloud';
+            // Exact match, and only a device of the employee's own company.
             $matchedDevice = $deviceId
-                ? BiometricDevice::where('cloud_id', 'like', "%{$deviceId}%")
-                    ->orWhere('serial_number', 'like', "%{$deviceId}%")
+                ? BiometricDevice::where('company_id', $user->company_id)
+                    ->where(fn ($q) => $q->where('cloud_id', (string) $deviceId)->orWhere('serial_number', (string) $deviceId))
                     ->first()
                 : null;
 

@@ -53,6 +53,29 @@ const CONFIGURED_APP_URL = getEnv('APP_URL', '').trim().replace(/\/+$/, '');
 const APP_KEY = getEnv('APP_KEY', '').trim() || 'bluhrm-biometric';
 const BIOMETRIC_SECRET = getEnv('BIOMETRIC_WS_SECRET', '').trim() || crypto.createHash('sha256').update(APP_KEY).digest('hex');
 
+// ---- Security settings -------------------------------------------------------------------
+// BIOMETRIC_ALLOWED_IPS: comma separated device IPs / IPv4 prefixes ("203.0.113.7,192.168.1.")
+//   allowed to connect. Empty = any IP (not recommended on a public server).
+// BIOMETRIC_DEVICE_TOKEN: if set, devices must connect with ?token=<value> in the server URL
+//   (WebSocket) or send "token" in the JSON body (HTTP push).
+const ALLOWED_IPS = getEnv('BIOMETRIC_ALLOWED_IPS', '').split(',').map((s) => s.trim()).filter(Boolean);
+const DEVICE_TOKEN = getEnv('BIOMETRIC_DEVICE_TOKEN', '').trim();
+const MAX_MESSAGE_BYTES = 1024 * 1024; // 1 MB per WS message / HTTP body
+
+function isIpAllowed(ip) {
+    if (!ALLOWED_IPS.length) return true;
+    const clean = String(ip || '').replace(/^::ffff:/, '');
+    if (clean === '127.0.0.1' || clean === '::1') return true;
+    return ALLOWED_IPS.some((rule) => (rule.endsWith('.') || rule.endsWith(':')) ? clean.startsWith(rule) : clean === rule);
+}
+
+function tokenMatches(provided) {
+    if (!DEVICE_TOKEN) return true;
+    const a = Buffer.from(String(provided || ''));
+    const b = Buffer.from(DEVICE_TOKEN);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 let appUrlHostHeader = '';
 try {
     if (CONFIGURED_APP_URL) {
@@ -378,8 +401,15 @@ async function fetchFollowPost(initialUrl, options, maxRedirects = 3) {
         if ([301, 302, 303, 307, 308].includes(res.status)) {
             const loc = res.headers.get('location');
             if (!loc) return res;
-            currentUrl = new URL(loc, currentUrl).toString();
-            // Drop manual Host override when redirected to an external URL
+            const nextUrl = new URL(loc, currentUrl);
+            const prevUrl = new URL(currentUrl);
+            // Only follow redirects on the same host (e.g. http -> https). Never send the
+            // X-BIOMETRIC-SECRET to a different host.
+            if (nextUrl.hostname !== prevUrl.hostname) {
+                logLine('[Redirect blocked]', `${prevUrl.origin} -> ${nextUrl.origin}`);
+                return res;
+            }
+            currentUrl = nextUrl.toString();
             delete currentHeaders['Host'];
             continue;
         }
@@ -387,7 +417,8 @@ async function fetchFollowPost(initialUrl, options, maxRedirects = 3) {
         return res;
     }
 
-    return fetch(currentUrl, options);
+    // Too many redirects: give up instead of making one more unchecked request.
+    throw new Error('Too many redirects');
 }
 
 async function detectReachableLaravelUrl() {
@@ -537,9 +568,10 @@ async function handleDeviceMessage(socket, meta, rawText) {
             logLine(`        -> Auto-Synced! Processed=${s.processed} Duplicates=${s.duplicates} Unmatched=${s.unmatched}`);
         }
 
+        // Only acknowledge when Laravel stored the punches; otherwise the device keeps them and retries.
         sendJson(socket, {
             ret: data.cmd || 'sendlog',
-            result: true,
+            result: Boolean(res.ok),
             count: count,
             logindex: data.logindex ?? 0,
             cloudtime: res.json?.cloudtime || nowCloudTime(),
@@ -559,52 +591,98 @@ async function handleDeviceMessage(socket, meta, rawText) {
 
 function handleHttpRequest(req, res) {
     const remoteIp = resolveRemoteIp(req.socket, req.headers);
+    const isLoopback = remoteIp === '127.0.0.1' || remoteIp === '::1';
+
+    if (!isIpAllowed(remoteIp)) {
+        logLine(`[HTTP REJECTED] ${remoteIp} not in BIOMETRIC_ALLOWED_IPS`);
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ status: false, message: 'Forbidden' }));
+        return;
+    }
+
     const chunks = [];
-    req.on('data', (c) => chunks.push(c));
+    let received = 0;
+    req.on('data', (c) => {
+        received += c.length;
+        if (received > MAX_MESSAGE_BYTES) {
+            logLine(`[HTTP REJECTED] ${remoteIp} body larger than ${MAX_MESSAGE_BYTES} bytes`);
+            res.writeHead(413);
+            res.end();
+            req.destroy();
+            return;
+        }
+        chunks.push(c);
+    });
     req.on('end', async () => {
+        if (res.writableEnded) return;
         const rawBody = Buffer.concat(chunks).toString('utf8');
 
-        if (remoteIp !== '127.0.0.1' && remoteIp !== '::1') {
-            logLine(`[HTTP ${req.method}] ${remoteIp} ${req.url} headers=${JSON.stringify(req.headers)} body=${rawBody.slice(0, 1000)}`);
+        if (!isLoopback) {
+            logLine(`[HTTP ${req.method}] ${remoteIp} ${req.url} body=${rawBody.slice(0, 500)}`);
         }
 
         if (req.method === 'POST' && rawBody.trim()) {
             try {
                 const parsed = JSON.parse(rawBody);
+                if (!tokenMatches(parsed.token)) {
+                    logLine(`[HTTP REJECTED] ${remoteIp} invalid device token`);
+                    res.writeHead(401, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ result: false, message: 'Unauthorized device' }));
+                    return;
+                }
+                delete parsed.token;
                 const cmd = String(parsed.cmd || '').toLowerCase();
                 if (cmd === 'reg') {
                     const lr = await postToLaravel('/api/biometric/register', { ...parsed, remote_ip: remoteIp });
                     res.writeHead(200, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({ ret: 'reg', result: true, cloudtime: lr.json?.cloudtime || nowCloudTime(), nosenduser: true }));
+                    res.end(JSON.stringify({ ret: 'reg', result: Boolean(lr.ok), cloudtime: lr.json?.cloudtime || nowCloudTime(), nosenduser: true }));
                     return;
                 }
                 const lr = await postToLaravel('/api/biometric/punch', { ...parsed, remote_ip: remoteIp });
                 res.writeHead(200, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ ret: parsed.cmd || 'sendlog', result: true, cloudtime: lr.json?.cloudtime || nowCloudTime(), summary: lr.json?.summary }));
+                res.end(JSON.stringify({ ret: parsed.cmd || 'sendlog', result: Boolean(lr.ok), cloudtime: lr.json?.cloudtime || nowCloudTime(), summary: lr.json?.summary }));
                 return;
             } catch {
-                // Logged above
+                // Not JSON: fall through to the status response
             }
         }
 
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
+        // Public status: no device IDs / IPs (those would help someone forge punches).
+        const status = {
             status: 'running',
             service: 'BluHRM Biometric Dual-Mode (ws + wss) Server',
-            port: WS_PORT,
             tls_enabled: Boolean(tlsCreds),
-            laravel_url: activeLaravelUrl,
             connected_devices_count: connectedDevices.size,
-            connected_devices: Array.from(connectedDevices.values()),
             time: nowCloudTime(),
-        }, null, 2));
+        };
+        if (isLoopback) {
+            status.port = WS_PORT;
+            status.laravel_url = activeLaravelUrl;
+            status.connected_devices = Array.from(connectedDevices.values());
+        }
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(status, null, 2));
     });
 }
 
 function handleWsUpgrade(req, socket, head) {
     const remoteIp = resolveRemoteIp(req.socket, req.headers);
     const isTls = Boolean(req.socket.encrypted);
-    logLine(`[${isTls ? 'WSS' : 'WS'} UPGRADE] ${remoteIp} url=${req.url || '/'} headers=${JSON.stringify(req.headers)}`);
+    logLine(`[${isTls ? 'WSS' : 'WS'} UPGRADE] ${remoteIp} url=${String(req.url || '/').replace(/token=[^&]*/i, 'token=***')}`);
+
+    let upgradeToken = '';
+    try {
+        upgradeToken = new URL(req.url || '/', 'http://localhost').searchParams.get('token') || '';
+    } catch {
+        // ignore
+    }
+    if (!isIpAllowed(remoteIp) || !tokenMatches(upgradeToken)) {
+        logLine(`[WS REJECTED] ${remoteIp} (${!isIpAllowed(remoteIp) ? 'IP not allowed' : 'invalid device token'})`);
+        socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+        socket.destroy();
+        return;
+    }
 
     socket.setNoDelay(true);
     socket.setKeepAlive(true, 15000);
@@ -681,6 +759,12 @@ function handleWsUpgrade(req, socket, head) {
                 offset = 10;
             }
 
+            if (payloadLen > MAX_MESSAGE_BYTES) {
+                logLine(`[WS REJECTED] ${meta.remoteIp} frame of ${payloadLen} bytes exceeds limit`);
+                socket.destroy();
+                return;
+            }
+
             const maskLen = masked ? 4 : 0;
             if (buffer.length < offset + maskLen + payloadLen) return;
 
@@ -705,6 +789,11 @@ function handleWsUpgrade(req, socket, head) {
                 // Pong
             } else if (opcode === 0x1 || opcode === 0x2 || opcode === 0x0) {
                 fragmentedChunks.push(payload);
+                if (fragmentedChunks.reduce((n, b) => n + b.length, 0) > MAX_MESSAGE_BYTES) {
+                    logLine(`[WS REJECTED] ${meta.remoteIp} fragmented message exceeds limit`);
+                    socket.destroy();
+                    return;
+                }
                 if (fin) {
                     const fullText = Buffer.concat(fragmentedChunks).toString('utf8');
                     fragmentedChunks = [];
@@ -720,6 +809,11 @@ function handleWsUpgrade(req, socket, head) {
 
     socket.on('data', (chunk) => {
         buffer = Buffer.concat([buffer, chunk]);
+        if (buffer.length > MAX_MESSAGE_BYTES + 16) {
+            logLine(`[WS REJECTED] ${meta.remoteIp} buffered data exceeds limit`);
+            socket.destroy();
+            return;
+        }
         processBuffer();
     });
 
@@ -830,6 +924,8 @@ function startMultiplexer() {
         logLine('=======================================================');
         logLine('  BluHRM Biometric Auto-Sync Server (ws:// + wss://)');
         logLine(`  Listening Port : ${WS_PORT}`);
+        logLine(`  Device IPs     : ${ALLOWED_IPS.length ? ALLOWED_IPS.join(', ') : 'ANY (set BIOMETRIC_ALLOWED_IPS!)'}`);
+        logLine(`  Device token   : ${DEVICE_TOKEN ? 'required' : 'not required (set BIOMETRIC_DEVICE_TOKEN)'}`);
         logLine(`  TLS (wss://)   : ${httpsServer ? 'ENABLED' : 'DISABLED'}`);
         logLine(`  Laravel Target : ${detectedUrl}`);
         logLine(`  Log File       : ${logFilePath}`);

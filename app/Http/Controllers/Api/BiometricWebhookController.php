@@ -12,9 +12,14 @@ class BiometricWebhookController extends Controller
         protected BiometricAttendanceService $service
     ) {}
 
-    protected function verifySecret(Request $request): void
+    /**
+     * Device/bridge endpoints accept the secret only in the X-BIOMETRIC-SECRET header.
+     * The cron endpoint additionally accepts ?secret= because simple cPanel cron jobs can only call a URL.
+     */
+    protected function verifySecret(Request $request, bool $allowQueryOrBody = false): void
     {
-        $provided = (string) ($request->header('X-BIOMETRIC-SECRET') ?: $request->input('secret', ''));
+        $provided = (string) ($request->header('X-BIOMETRIC-SECRET')
+            ?: ($allowQueryOrBody ? $request->input('secret', '') : ''));
         $expected = BiometricAttendanceService::expectedSecret();
 
         if ($provided === '' || ! hash_equals($expected, $provided)) {
@@ -78,8 +83,9 @@ class BiometricWebhookController extends Controller
      */
     public function cronTipsoiSync(Request $request, \App\Services\TipsoiSyncService $tipsoiSync)
     {
-        $this->verifySecret($request);
+        $this->verifySecret($request, true);
 
+        $request->validate(['date' => 'nullable|date_format:Y-m-d']);
         $forcedDate = $request->filled('date') ? (string) $request->input('date') : null;
         $result = $tipsoiSync->sync($forcedDate, 25, true);
 

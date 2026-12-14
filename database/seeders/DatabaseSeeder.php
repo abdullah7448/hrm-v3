@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
+    use Concerns\SeedPassword;
+
     public function run(): void
     {
         // ১. Roles তৈরি করা
@@ -24,7 +26,7 @@ class DatabaseSeeder extends Seeder
             'email' => 'admin@whexsoft.com' // সুপার অ্যাডমিন ইমেইল
         ], [
             'name' => 'Super Admin',
-            'password' => Hash::make('password123'),
+            'password' => Hash::make(self::seedPassword($this)),
             'is_active' => true,
         ]);
         $superAdmin->assignRole('Super Admin');
@@ -50,7 +52,7 @@ class DatabaseSeeder extends Seeder
             ], [
                 'name' => $compData['name'] . ' Admin',
                 'company_id' => $company->id,
-                'password' => Hash::make('password123'),
+                'password' => Hash::make(self::seedPassword($this)),
                 'is_active' => true,
             ]);
             $companyAdmin->assignRole('Company Admin');

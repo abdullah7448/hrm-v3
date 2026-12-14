@@ -310,11 +310,6 @@ class BiometricAttendanceService
                 'status' => $status,
             ]);
 
-            app(TelegramAttendanceService::class)->sendPunchNotification($user, 'check_in', $punchTime, [
-                'status' => $status,
-                'verify_mode' => $verifyMode,
-            ]);
-
             return [
                 'status' => 'processed',
                 'message' => "Check-In recorded for {$user->name} at {$displayTime} (" . ucfirst($status) . ").",
@@ -339,11 +334,6 @@ class BiometricAttendanceService
             }
 
             $attendance->update($updateData);
-
-            app(TelegramAttendanceService::class)->sendPunchNotification($user, 'check_in', $punchTime, [
-                'status' => $newStatus,
-                'verify_mode' => $verifyMode,
-            ]);
 
             return [
                 'status' => 'processed',
@@ -372,11 +362,6 @@ class BiometricAttendanceService
                 'working_minutes' => $workingMinutes,
                 'sync_time' => now()->format('Y-m-d H:i:s'),
                 'device_identifier' => $device->cloud_id,
-            ]);
-
-            app(TelegramAttendanceService::class)->sendPunchNotification($user, 'check_out', $punchTime, [
-                'working_minutes' => $workingMinutes,
-                'verify_mode' => $verifyMode,
             ]);
 
             return [

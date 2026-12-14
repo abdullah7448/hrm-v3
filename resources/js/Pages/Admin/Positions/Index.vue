@@ -254,7 +254,7 @@
                                 <!-- Live Preview -->
                                 <div v-if="qForm.question_text" class="mt-2 p-3 bg-gray-50 border border-dashed border-gray-300 rounded text-sm">
                                     <span class="text-xs text-gray-400 block mb-1">Question Preview:</span>
-                                    <div v-html="qForm.question_text"></div>
+                                    <div v-html="safeHtml(qForm.question_text)"></div>
                                 </div>
                             </div>
 
@@ -265,7 +265,7 @@
                                     <div class="flex-1">
                                         <input v-model="qForm.options[index]" type="text" placeholder="Option text or HTML" class="w-full border-gray-300 rounded-md text-sm" />
                                         <div v-if="qForm.options[index]" class="mt-1 p-2 bg-gray-50 border border-gray-200 rounded text-sm flex items-center min-h-[30px]">
-                                            <div v-html="qForm.options[index]"></div>
+                                            <div v-html="safeHtml(qForm.options[index])"></div>
                                         </div>
                                     </div>
                                     <button type="button" @click="removeOption(index)" class="mt-1 px-3 py-2 bg-red-100 text-red-600 rounded hover:bg-red-200 font-bold">X</button>
@@ -298,13 +298,13 @@
                             </span>
 
                             <!-- Question Title -->
-                            <div class="font-bold text-gray-900 mb-2" v-html="q.question_text"></div>
+                            <div class="font-bold text-gray-900 mb-2" v-html="safeHtml(q.question_text)"></div>
                             
                             <!-- Options Grid -->
                             <div v-if="q.options && q.type !== 'text'" class="grid grid-cols-2 gap-2 mt-2">
                                 <div v-for="(opt, idx) in parseJSON(q.options)" :key="idx" class="p-2 bg-gray-50 border border-gray-100 rounded text-sm flex items-center gap-2">
                                     <span class="font-bold text-gray-400">{{ idx + 1 }}.</span>
-                                    <span v-html="opt"></span>
+                                    <span v-html="safeHtml(opt)"></span>
                                 </div>
                             </div>
                             <div v-if="q.type === 'text'" class="mt-2 p-3 border border-dashed border-gray-300 rounded bg-gray-50 text-gray-400 text-sm italic">
@@ -335,6 +335,7 @@
 </template>
 
 <script setup>
+import { safeHtml } from '@/utils/safeHtml';
 import { ref, computed } from 'vue';
 import { Link, useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
